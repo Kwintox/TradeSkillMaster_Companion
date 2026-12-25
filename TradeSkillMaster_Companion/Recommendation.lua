@@ -21,7 +21,8 @@ function R.decide(x,s)
     local rateFactor=1
     if type(x.rate)=="number" and x.rate<0.05 then rateFactor=.55
     elseif type(x.rate)=="number" and x.rate<0.20 then rateFactor=.8 end
-    local score=x.ah*rateFactor*s.expiryWeights[math.min(rounds+1,6)]/100
+    local factor=s.useAdaptiveSales and x.adaptive and x.adaptive.factor or 1
+    local score=x.ah*rateFactor*factor*s.expiryWeights[math.min(rounds+1,6)]/100
     if x.verifiedDay and rounds<3 and C.validPrice(x.day) and C.validPrice(x.buyout)
         and x.buyout<=(1-s.holdDip/100)*x.day and C.validPrice(x.rate) and x.rate>=.1
         and x.day*(1-s.ahCut/100)>=value+math.max(s.minExtraCopper,value*.25) then
@@ -33,7 +34,7 @@ function R.decide(x,s)
         if not alternative and (rounds>=3 or (type(x.rate)=="number" and x.rate<.05)) then
             return "Hold","Low demand; no reliable fallback"
         end
-        return "AH",rounds>0 and "AH still best after expires" or "Best risk-adjusted return"
+        return "AH",factor>1 and "Personal sales support AH" or (rounds>0 and "AH still best after expires" or "Best risk-adjusted return")
     end
     if not x.verified and not s.allowUnverifiedLiquidation then return "Hold","AH price age not verified" end
     if alternative=="Vendor" and x.deUnknown then return "Hold","Disenchant value uncertain" end
@@ -42,6 +43,7 @@ function R.decide(x,s)
     end
     if not alternative then return "Hold","No reliable alternative" end
     if rounds>0 then return alternative,"AH discounted after "..rounds.." expiry round(s)" end
+    if factor<1 then return alternative,"Personal sale history discounts AH" end
     return alternative,reason
 end
 function R.forItem(link,bound)
@@ -50,6 +52,7 @@ function R.forItem(link,bound)
     local info=C.bridge.itemInfo(link,bound)
     local price=C.market.get(item)
     local rounds=C.ledger.rounds(item,C.db.settings.expiryDays)
+    local adaptive=C.ledger.adaptive(item,C.db.settings.personalSaleDays)
     local de,deUnknown=nil,false
     if info.deGear and (info.bound==false or info.deLocal) then
         if C.bridge.destroyTrusted() then
@@ -64,9 +67,9 @@ function R.forItem(link,bound)
         blocked="Below TSM minimum (check posting scan)"
     end
     local action,reason=R.decide({quality=info.quality,bound=info.bound,vendor=info.vendor,de=de,deLocal=info.deLocal,
-        deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,day=price.day,buyout=price.minbuyout,
+        adaptive=adaptive,deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,day=price.day,buyout=price.minbuyout,
         verified=price.verified,verifiedDay=price.verifiedDay,providerNet=price.providerNet,blocked=blocked},C.db.settings)
     return {item=item,name=info.name or link,action=action,reason=reason,price=price,vendor=info.vendor,de=de,
-        deUnknown=deUnknown,rounds=rounds,estimated=action=="AH" and price.net or action=="Disenchant" and de
+        adaptive=adaptive,deUnknown=deUnknown,rounds=rounds,estimated=action=="AH" and price.net or action=="Disenchant" and de
             or action=="Vendor" and info.vendor or nil}
 end
