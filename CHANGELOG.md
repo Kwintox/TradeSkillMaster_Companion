@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2-beta
+
+- Use the standard round gold minimap border around the Companion's coin icon.
+
 ## 0.15.1-beta
 
 - Show the installed version and the latest available TSM snapshot or read time in the window header.

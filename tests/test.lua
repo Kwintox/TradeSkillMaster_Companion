@@ -407,11 +407,15 @@ function methods:Hide() self.shown=false end
 function methods:IsShown() return self.shown end
 function methods:SetShown(v) self.shown=v end
 function methods:GetFrameLevel() return 0 end
-function methods:GetNormalTexture() return newWidget() end
+function methods:SetTexture(value) self.texture=value end
 function methods:SetPoint(...) self.point={...} end
 function methods:HookScript(event,fn) self.scripts[event]=fn end
 function methods:CreateFontString() return newWidget() end
-function methods:CreateTexture() return newWidget() end
+function methods:CreateTexture(_,layer)
+    local texture=newWidget()
+    texture.parent,texture.layer=self,layer
+    return texture
+end
 function methods:Enable() self.disabled=false end
 function methods:Disable() self.disabled=true end
 newWidget=function()
@@ -560,6 +564,13 @@ Minimap.GetCenter=function() return 400,400 end
 GetCursorPosition=function() return 470,400 end
 C.ui.updateMinimap()
 local mapButton=C.ui.minimap
+local minimapArt={}
+for _,w in ipairs(widgets) do
+    if rawget(w,"parent")==mapButton then minimapArt[w.layer]=w.texture end
+end
+eq(minimapArt.OVERLAY,[[Interface\Minimap\MiniMap-TrackingBorder]],"native round minimap rim")
+eq(minimapArt.BACKGROUND,[[Interface\Minimap\UI-Minimap-Background]],"native minimap backing")
+eq(minimapArt.ARTWORK,[[Interface\Icons\INV_Misc_Coin_01]],"coin icon inside the rim")
 eq(mapButton:IsShown(),true,"minimap button visible without hover")
 mapButton.scripts.OnDragStart(mapButton)
 mapButton.scripts.OnUpdate()
