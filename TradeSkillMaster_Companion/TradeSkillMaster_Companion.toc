@@ -4,8 +4,8 @@
 ## Author: Kwintox
 ## X-Category: Auction/Economy
 ## X-License: MIT
-## X-Website: https://github.com/Kwintox/TradeSkillMaster_Companion
-## Version: 0.2.1-alpha
+## X-Website: https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion
+## Version: 0.2.2-alpha
 ## SavedVariables: TSMCompanionDB
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper, TradeSkillMaster_Companion_Data
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
