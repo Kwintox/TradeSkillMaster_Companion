@@ -35,7 +35,15 @@ function C.installTooltip()
         local shift=expanded()
         local showAH=s.showMarket and info.bound~=true and not info.questOnly
         local showPrice=showAH and C.validPrice(p.resale)
+        local hasHeading=false
+        local function heading()
+            if hasHeading then return end
+            tip:AddLine(" ")
+            tip:AddLine("TSM Companion",.32,.87,.64)
+            hasHeading=true
+        end
         local function line(label,value,rgb)
+            heading()
             rgb=rgb or {1,1,1}
             tip:AddDoubleLine(label,value,.77,.82,.87,unpack(rgb))
         end
@@ -47,14 +55,16 @@ function C.installTooltip()
             hooked[tip]=true
         end
         marked[tip]={expanded=shift,link=link}
-        if showPrice or s.showRecommendation then tip:AddLine(" ") end
         if showPrice then money("Realistic sell price",p.resale) end
         if s.showRecommendation then
             line("Recommendation",C.actionLabels[r.action] or "Hold",C.colors[r.action] or C.colors.Hold)
         end
         if not shift then return end
 
-        if s.showRecommendation and r.reason then tip:AddLine(r.reason,.74,.79,.84,true) end
+        if s.showRecommendation and r.reason then
+            heading()
+            tip:AddLine(r.reason,.74,.79,.84,true)
+        end
         if showAH and p.trend then
             local change=p.trend.change
             local rgb=change>0 and { .32,.87,.64 } or change<0 and { 1,.42,.42 } or nil

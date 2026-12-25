@@ -381,7 +381,11 @@ GameTooltip=newWidget()
 GameTooltip.GetItem=function() return nil,"item:123" end
 GameTooltip.GetPrimaryTooltipInfo=function() return {} end
 local lines={}
-GameTooltip.AddLine=function(_,label) if label~=" " then lines[#lines+1]=label end end
+local headingColor
+GameTooltip.AddLine=function(_,label,r,g,b)
+    if label~=" " then lines[#lines+1]=label end
+    if label=="TSM Companion" then headingColor={r,g,b} end
+end
 GameTooltip.AddDoubleLine=GameTooltip.AddLine
 GameTooltip.RebuildFromTooltipInfo=function(self)
     lines={}
@@ -398,18 +402,26 @@ load("Tooltip")
 eq(C.installTooltip(),true,"item tooltip installed")
 local modifierFrame=widgets[#widgets]
 postTooltip(GameTooltip,{id=123})
-eq(table.concat(lines,"|"),"Realistic sell price|Recommendation","normal tooltip only has two fields")
+eq(table.concat(lines,"|"),"TSM Companion|Realistic sell price|Recommendation","normal tooltip has the heading and two fields")
+eq(table.concat(headingColor,","),"0.32,0.87,0.64","heading uses the Companion color")
 postTooltip(GameTooltip,{id=123})
-eq(#lines,2,"repeated tooltip callbacks do not duplicate")
+eq(#lines,3,"repeated tooltip callbacks do not duplicate")
 shift=1
 modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
-eq(lines[3],"Best vendor price","Shift expands the open tooltip")
+eq(lines[4],"Best vendor price","Shift expands the open tooltip")
 shift=0
 modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
-eq(#lines,2,"releasing Shift removes detail lines")
+eq(#lines,3,"releasing Shift leaves the heading and two fields")
 bound=true
 GameTooltip:RebuildFromTooltipInfo()
-eq(table.concat(lines,"|"),"Recommendation","soulbound tooltip omits sale price")
+eq(table.concat(lines,"|"),"TSM Companion|Recommendation","soulbound tooltip omits sale price")
+C.db.settings.showRecommendation=false
+GameTooltip:RebuildFromTooltipInfo()
+eq(#lines,0,"no heading on an empty Companion tooltip")
+shift=1
+modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
+eq(table.concat(lines,"|"),"TSM Companion|Vendor price","Shift-only vendor price gets a heading")
+C.db.settings.showRecommendation=true
 C.bridge.binding,C.bridge.itemInfo,C.recommend.forItem=beforeBinding,beforeInfo,beforeRecommend
 GameTooltip=nil
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.5-beta
+
+- Restore the colored TSM Companion heading in item tooltips.
+
 ## 0.9.4-beta
 
 - Show bag-wide AH, Vendor and Disenchant values regardless of recommendation, including priced Hold items.
