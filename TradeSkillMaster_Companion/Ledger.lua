@@ -32,7 +32,7 @@ local function parse(text,needed,consume)
             local row=csv(line)
             if row then
                 local item=row[columns.itemString];local ts=tonumber(row[columns.time])
-                if item and ts and ts>0 then consume(item,ts,columns.source and row[columns.source],row,columns) else valid=false end
+                if type(item)=="string" and item~="" and ts and ts>0 and ts<math.huge then consume(item,ts,columns.source and row[columns.source],row,columns) else valid=false end
             else valid=false end
         end
     end
@@ -78,7 +78,7 @@ function L.refresh()
         end)
         return ok and valid
     end
-    if collect("buy") and collect("sell") then L.profit=L.matchProfit(transactions,recent,C.db.settings.ahCut) end
+    if C.db and collect("buy") and collect("sell") then L.profit=L.matchProfit(transactions,recent,C.db.settings.ahCut) end
     L.salesReady=saleOK
     L.expiryReady=expireOK
     L.priceReady=saleOK and priceOK and saleColumns and saleColumns.quantity~=nil and saleColumns.price~=nil or false
