@@ -307,4 +307,11 @@ eq(profit.unmatched,1,"unknown cost excluded")
 eq(profit.cost,200,"matched purchase cost")
 eq(profit.profit,180,"matched estimated net profit")
 eq(profit.gross,600,"recorded gross sales")
+eq(C.recommend.decide({quality=1,bound=false,questOnly=true,ah=10000},C.db.settings),"Hold","quest-only cannot recommend AH")
+eq(C.inventory.isWorthless({hasNoValue=true,isBound=true},{vendor=100,dataComplete=true,deGear=false}),false,"positive vendor value overrides contradictory flag")
+local oldProfile=C.db.settings.sellingProfile
+C.db.settings.sellingProfile="invalid"
+C.sanitizeSettings()
+eq(C.db.settings.sellingProfile,"Custom","invalid saved profile normalized")
+C.db.settings.sellingProfile=oldProfile
 print("Passed "..tests.." Lua assertions; all addon modules parse.")
