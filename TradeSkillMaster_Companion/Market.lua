@@ -173,8 +173,7 @@ local function realmFeed()
     local realms=C.feed and C.feed.schema==1 and C.feed.realms
     return type(realms)=="table" and realms[key] or nil
 end
-function M.feedStatus()
-    local now=C.now()
+local function feedSummary(now)
     local count,latest=0,nil
     local snapshots=realmFeed()
     local seen={}
@@ -186,10 +185,31 @@ function M.feedStatus()
             latest=math.max(latest or snap.time,snap.time)
         end
     end
+    return count,latest
+end
+function M.feedStatus()
+    local now=C.now()
+    local count,latest=feedSummary(now)
     if not latest then
         return C.marketFeedLoaded and "Waiting for snapshots for this auction house" or "Collector feed not loaded"
     end
     return string.format("%d verified · latest %.1fh ago",count,(now-latest)/3600)
+end
+function M.tsmStatus()
+    if not C.bridge.ready() then return "TSM unavailable" end
+    local now=C.now()
+    local _,snapshot=feedSummary(now)
+    local label,stamp="TSM market snapshot",snapshot
+    if not stamp then label,stamp="TSM prices read",M.lastTSMRead end
+    if not stamp then label,stamp="TSM ledger read",C.ledger.updated end
+    if not stamp or stamp>now then return "Waiting for TSM data" end
+    local elapsed=now-stamp
+    local suffix
+    if elapsed<60 then suffix="just now"
+    elseif elapsed<3600 then suffix=math.floor(elapsed/60).."m ago"
+    elseif elapsed<86400 then suffix=math.floor(elapsed/3600).."h "..math.floor(elapsed%3600/60).."m ago"
+    else suffix=math.floor(elapsed/86400).."d ago" end
+    return label.." · "..suffix
 end
 function M.provider(item)
     local now=C.now()
@@ -217,6 +237,7 @@ function M.get(item,skipObservation)
     local market=b.price("dbmarket",item)
     local region=b.price("dbregionsaleavg",item)
     local count=b.price("dbnumauctions",item)
+    if C.validPrice(buy) or C.validPrice(recent) then M.lastTSMRead=C.now() end
     local provider,stamp,day,n,trend,itemStamp=M.provider(item)
     local searchTrend,searchCount
     if not skipObservation then

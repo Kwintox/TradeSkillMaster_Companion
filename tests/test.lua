@@ -429,6 +429,11 @@ for _,page in ipairs({"Inventory","Deals","Market","Settings","Deal Rules"}) do
     C.ui.open(page);eq(C.ui.page,page,"open GUI tab")
     eq(C.ui.pages[page]:IsShown(),true,"tab frame visible")
 end
+local foundVersion=false
+for _,w in ipairs(widgets) do
+    if rawget(w,"label")=="v"..C.version then foundVersion=true;break end
+end
+eq(foundVersion,true,"window header shows the installed addon's version")
 C.ui.open("Deals")
 D.onOpen()
 D.snapshots["synthetic"]={time=now,serial=D.generation,rows={},full=true}
@@ -683,6 +688,21 @@ now=now+25*3600
 C.market.prune()
 eq(C.market.searchStatus(),"Waiting for completed AH searches","expired search history is pruned")
 C.db.liveHistory,now=liveHistoryBefore,liveNow
+local syncFeed,lastRead,lastLedger=C.feed,C.market.lastTSMRead,C.ledger.updated
+local syncAPI=TSM_API
+C.feed={schema=1,realms={["Normal-Horde"]={{time=now-3660,prices={["i:1"]=1000}}}}}
+C.market.lastTSMRead=now
+eq(C.market.tsmStatus(),"TSM market snapshot · 1h 1m ago","use the actual TSM market snapshot when available")
+C.feed.realms={}
+eq(C.market.tsmStatus(),"TSM prices read · just now","label reads distinctly from market sync")
+C.market.lastTSMRead=nil
+C.ledger.updated=now-120
+eq(C.market.tsmStatus(),"TSM ledger read · 2m ago","ledger read fallback")
+C.ledger.updated=nil
+eq(C.market.tsmStatus(),"Waiting for TSM data","missing timestamps stay unknown")
+TSM_API=nil
+eq(C.market.tsmStatus(),"TSM unavailable","preserve TSM availability status")
+C.feed,C.market.lastTSMRead,C.ledger.updated,TSM_API=syncFeed,lastRead,lastLedger,syncAPI
 local savedFeed,savedLoaded,savedNow,savedBuy=C.feed,C.marketFeedLoaded,now,prices.dbminbuyout
 C.feed={schema=1,realms={}}
 C.marketFeedLoaded=false

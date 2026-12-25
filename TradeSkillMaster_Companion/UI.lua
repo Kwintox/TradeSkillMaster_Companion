@@ -64,7 +64,7 @@ local function flatButton(parent,label,x,y,w,onClick)
     return b
 end
 local function setHeader()
-    U.status:SetText(C.bridge.ready() and "" or "|cffffb54fTSM unavailable|r")
+    U.status:SetText(C.market.tsmStatus())
 end
 local function itemName(label,name)
     -- Avoid splitting a hyperlink or a multibyte character.
@@ -166,7 +166,7 @@ local function inventory(parent)
     scroll:SetScrollChild(body)
     local pool={}
     function refreshRows(reload)
-        if reload then C.ledger.refresh();C.inventory.refresh() end
+        if reload then C.ledger.refresh();C.inventory.refresh();setHeader() end
         for _,action in ipairs(routes) do
             local card=cards[action]
             card.value:SetText(money(C.inventory.totals[action]))
@@ -287,6 +287,7 @@ local function market(parent)
     local learning=text(parent,"GameFontHighlightSmall","",0,-378,685)
     text(parent,"GameFontDisableSmall","Hold Shift on an item to see why it got its advice.",0,-398,685)
     U.refreshMarket=function()
+        setHeader()
         local L=C.ledger
         local sales,ranked=L.salesSummary()
         waiting={}
@@ -566,8 +567,20 @@ function U.open(page)
         f:SetScript("OnDragStart",f.StartMoving);f:SetScript("OnDragStop",f.StopMovingOrSizing)
         f:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
         f:SetBackdropColor(.045,.065,.09,.97);f:SetBackdropBorderColor(.19,.28,.32,1)
-        local header=text(f,"GameFontNormalLarge","TSM Forever Companion",16,-13,420);header:SetTextColor(.32,.87,.64)
-        U.status=text(f,"GameFontHighlightSmall","",530,-18,135)
+        local header=text(f,"GameFontNormalLarge","TSM Forever Companion",16,-13)
+        header:SetTextColor(.32,.87,.64)
+        local version=f:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+        version:SetPoint("LEFT",header,"RIGHT",10,0)
+        version:SetText("v"..C.version)
+        color(version,neutral)
+        U.status=text(f,"GameFontHighlightSmall","",390,-18,294)
+        U.status:SetJustifyH("RIGHT")
+        color(U.status,neutral)
+        local elapsed=0
+        f:SetScript("OnUpdate",function(_,dt)
+            elapsed=elapsed+dt
+            if elapsed>=15 then elapsed=0;setHeader() end
+        end)
         local close=CreateFrame("Button",nil,f,"UIPanelCloseButton");close:SetPoint("TOPRIGHT",f,"TOPRIGHT",-3,-3)
         U.tabs={};for i,label in ipairs({"Inventory","Deals","Market","Settings"}) do
             U.tabs[label]=flatButton(f,label,16+(i-1)*175,-45,165,function() U.showPage(label) end)

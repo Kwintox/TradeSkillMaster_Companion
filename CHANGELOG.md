@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.1-beta
+
+- Show the installed version and the latest available TSM snapshot or read time in the window header.
+
 ## 0.15.0-beta
 
 - Build timestamped market history automatically from completed AH item searches, including existing TSM searches. No external collector is needed for search-based trends.
