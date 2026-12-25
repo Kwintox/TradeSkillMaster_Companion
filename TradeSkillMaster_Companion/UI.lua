@@ -181,6 +181,7 @@ local function settings(parent)
     switches.allowUnverifiedLiquidation=checkbox(parent,"Allow unverified AH liquidation",340,-280,s.allowUnverifiedLiquidation,function(v)s.allowUnverifiedLiquidation=v end)
     switches.minimap=checkbox(parent,"Show minimap button",340,-307,s.minimap,function(v)s.minimap=v;U.updateMinimap() end)
     switches.usePersonalSales=checkbox(parent,"Cap resale by own actual sales",340,-334,s.usePersonalSales,function(v)s.usePersonalSales=v;C.deals.generation=C.deals.generation+1 end)
+    switches.useAdaptiveSales=checkbox(parent,"Adapt to own sale outcomes",340,-202,s.useAdaptiveSales,function(v)s.useAdaptiveSales=v end)
     local feedback=text(parent,"GameFontHighlightSmall","Numeric settings take effect on Save.",0,-369,620)
     U.refreshSettings=function()
         s=C.db.settings
