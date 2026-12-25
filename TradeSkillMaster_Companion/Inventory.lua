@@ -5,7 +5,7 @@ function I.isWorthless(info, itemInfo)
     if not info or not itemInfo then return false end
     local noVendor=info.hasNoValue==true or itemInfo.vendor==0
     local noAH=itemInfo.bound==true or info.isBound==true or itemInfo.questOnly==true
-    return noVendor and noAH and itemInfo.deGear==false
+    return noVendor and noAH and itemInfo.dataComplete==true and itemInfo.deGear==false
 end
 function I.refresh()
     local rows,totals={},{}
