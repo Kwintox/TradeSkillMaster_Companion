@@ -3,7 +3,7 @@ local I={rows={},totals={}};C.inventory=I
 -- Missing prices are not proof that an item is worthless.
 function I.isWorthless(info, itemInfo)
     if not info or not itemInfo then return false end
-    local noVendor=info.hasNoValue==true or itemInfo.vendor==0
+    local noVendor=not C.validPrice(itemInfo.vendor) and (info.hasNoValue==true or itemInfo.vendor==0)
     local noAH=itemInfo.bound==true or info.isBound==true or itemInfo.questOnly==true
     return noVendor and noAH and itemInfo.dataComplete==true and itemInfo.deGear==false
 end
@@ -46,18 +46,18 @@ function I.refresh()
                 local link=info.hyperlink
                 local itemInfo=C.bridge.itemInfo(link,info.isBound)
                 if not I.isWorthless(info,itemInfo) then
-                local item=C.bridge.item(link)
-                local key=(item or link)..":"..tostring(info.isBound)
-                local row=grouped[key]
-                if row then row.quantity=row.quantity+(info.stackCount or 1)
-                else grouped[key]={link=link,bound=info.isBound,meta=itemInfo,quantity=info.stackCount or 1} end
+                    local item=C.bridge.item(link)
+                    local key=(item or link)..":"..tostring(info.isBound)
+                    local row=grouped[key]
+                    if row then row.quantity=row.quantity+(info.stackCount or 1)
+                    else grouped[key]={link=link,bound=info.isBound,meta=itemInfo,quantity=info.stackCount or 1} end
                 end
             end
         end
     end
     for _,entry in pairs(grouped) do
         local ok,r=pcall(C.recommend.forItem,entry.link,entry.bound)
-        if not ok then r={name=entry.link,action="Hold",reason="Data unavailable"} end
+        if not ok or type(r)~="table" then r={name=entry.link,action="Hold",reason="Data unavailable"} end
         r.quantity=entry.quantity;r.link=entry.link
         r.bound=entry.meta.bound;r.quality=entry.meta.quality;r.classId=entry.meta.classId
         rows[#rows+1]=r
