@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0-beta
+
+- Estimate net disenchant value with built-in Forever yield brackets and standard TSM material prices, without custom TSM settings.
+- Learn from recorded TSM disenchants and use the same pricing for recommendations, Inventory, tooltips and Deal Finder.
+
 ## 0.10.1-beta
 
 - Show the number of item entries behind each Inventory route total on hover.

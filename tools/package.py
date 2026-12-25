@@ -10,7 +10,7 @@ ADDON="TradeSkillMaster_Companion"
 TOC=ADDON+".toc"
 RUNTIME=(
     TOC, "Core.lua", "MarketFeed.lua", "TSMBridge.lua", "Ledger.lua",
-    "Market.lua", "Recommendation.lua", "Deals.lua", "Inventory.lua", "UI.lua",
+    "Market.lua", "Disenchant.lua", "Recommendation.lua", "Deals.lua", "Inventory.lua", "UI.lua",
     "Tooltip.lua", "Events.lua",
 )
 FOREVER_INTERFACE=16001

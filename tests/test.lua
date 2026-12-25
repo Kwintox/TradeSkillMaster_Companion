@@ -1,7 +1,7 @@
 local C={}
 local root="TradeSkillMaster_Companion/"
 local function load(name) return assert(loadfile(root..name..".lua"))("TradeSkillMaster_Companion",C) end
-for _,name in ipairs({"Core","MarketFeed","TSMBridge","Ledger","Market","Recommendation","Deals","Inventory"}) do load(name) end
+for _,name in ipairs({"Core","MarketFeed","TSMBridge","Ledger","Market","Disenchant","Recommendation","Deals","Inventory"}) do load(name) end
 for _,name in ipairs({"UI","Tooltip","Events"}) do assert(loadfile(root..name..".lua")) end
 local now=1800000000
 GetServerTime=function() return now end
@@ -108,11 +108,57 @@ m=C.market.get("i:1")
 eq(m.verified,false,"stale provider")
 eq(m.verifiedDay,false,"stale history")
 eq(C.market.get("i:999").verified,false,"missing snapshot item")
-TradeSkillMasterDB["g@ @coreOptions@destroyValueSource"]="dbmarket"
-eq(C.bridge.destroyTrusted(),false,"inflated DE source rejected")
-TradeSkillMasterDB["g@ @coreOptions@destroyValueSource"]="ffresale"
-TradeSkillMasterDB["g@ @userData@customPriceSources"]={ffresale="check(dbminbuyout, min(dbminbuyout, dbrecent, dbmarket, dbregionsaleavg))"}
-eq(C.bridge.destroyTrusted(),true,"known conservative source")
+local deInfo={quality=2,classId=4,itemLevel=12,deGear=true,bound=true,deLocal=true,vendor=300}
+local beforePrice,beforeInfo=C.bridge.price,C.bridge.itemInfo
+local matPrices={["i:10940"]=1000,["i:10938"]=500}
+C.bridge.price=function(source,item)
+    if source=="destroy" then error("legacy destroy valuation must never be called") end
+    if source=="dbminbuyout" then return matPrices[item] end
+end
+C.bridge.itemInfo=function() return deInfo end
+local estimator=C.disenchant
+local result=estimator.estimate("i:1",deInfo)
+eq(result.net,855,"cold start estimates green armor with standard material prices")
+eq(result.samples,0,"fresh install has no historical yield requirements")
+eq(C.recommend.forItem("i:1",true).action,"Disenchant","bound gear with sufficient margin recommends DE")
+deInfo.classId=2
+eq(estimator.estimate("i:1",deInfo).net,570,"weapon odds favor essence")
+deInfo.classId=4
+matPrices["i:10938"]=nil
+eq(estimator.estimate("i:1",deInfo),nil,"missing material quote makes estimate unavailable")
+local beforeStats=C.ledger.saleStats
+C.ledger.saleStats=function(item)
+    if item=="i:10938" then return {median=400,usable=true,last=now-60} end
+end
+eq(estimator.estimate("i:1",deInfo).net,836,"recent realized material prices can fill a missing quote")
+C.ledger.saleStats=function() return {median=400,usable=true,last=now-3*86400} end
+eq(estimator.estimate("i:1",deInfo),nil,"old sales cannot replace a missing quote")
+C.ledger.saleStats=beforeStats
+matPrices["i:10938"]=500
+local destroying={}
+TradeSkillMasterDB["g@ @internalData@destroyingHistory"]={[13262]=destroying,[7]={{item="i:1",time=now,result={["i:10940"]=20}}}}
+for i=1,11 do destroying[i]={item="i:1",time=now-i,result={["i:10940"]=2}} end
+destroying[12]={item="i:1",time=now-61*86400,result={["i:10940"]=20}}
+destroying[13]={item="i:1",time=now,result={["i:10940"]=999}}
+estimator.refresh()
+eq(estimator.historyCount(),11,"ignore unrelated spell, expired data and invalid quantities")
+eq(estimator.estimate("i:1",deInfo).samples,0,"fewer than twelve samples keep the baseline")
+destroying[14]={item="i:1",time=now,result={["i:10940"]=2}}
+estimator.refresh()
+result=estimator.estimate("i:1",deInfo)
+eq(result.samples,12,"sufficient observations refine the baseline")
+eq(result.net,1246,"history is blended with the conservative baseline")
+deInfo.quality=3
+eq(estimator.estimate("i:2",deInfo),nil,"uncertain low-level rare bracket has no baseline")
+eq(estimator.estimate("i:1",deInfo).net,1900,"verified observations cover a missing bracket")
+deInfo.deLocal=false
+eq(estimator.estimate("i:1",deInfo),nil,"soulbound gear requires local enchanting")
+deInfo.bound=false
+deInfo.questOnly=true
+eq(estimator.estimate("i:1",deInfo),nil,"quest items are excluded")
+TradeSkillMasterDB["g@ @internalData@destroyingHistory"]=nil
+estimator.refresh()
+C.bridge.price,C.bridge.itemInfo=beforePrice,beforeInfo
 prices["dbregionsalerate * 1000"]=0
 eq(C.bridge.regionRate("i:1"),0,"zero rate valid")
 _G.TSMCompanionLocalMarketFeed={schema=1,realms={["Normal-Horde"]={{time=now,prices={["i:1"]=123}}}}}
@@ -204,10 +250,9 @@ C_AuctionHouse={
     GetNumCommoditySearchResults=function()return #commodityRows end,
     HasFullCommoditySearchResults=function()return true end
 }
-local beforeItemInfo,beforeGet,beforeDestroy=C.bridge.itemInfo,C.market.get,C.bridge.destroyTrusted
+local beforeItemInfo,beforeGet=C.bridge.itemInfo,C.market.get
 C.bridge.itemInfo=function()return {name="Test item",quality=2,bound=false,vendor=2000,deGear=false}end
 C.market.get=function()return {resale=5000,verified=true,rate=.5}end
-C.bridge.destroyTrusted=function()return false end
 eq(D.setActive(true),false,"closed auction house")
 D.onOpen()
 eq(D.capture("Item",{itemID=1,itemLevel=0}),false,"explicit opt-in")
@@ -236,7 +281,7 @@ eq(#D.analyze(),0,"stale capture expires")
 D.onClose()
 eq(D.active,false,"capture stops when AH closes")
 eq(next(D.snapshots),nil,"data not kept after closure")
-C.bridge.itemInfo,C.market.get,C.bridge.destroyTrusted=beforeItemInfo,beforeGet,beforeDestroy
+C.bridge.itemInfo,C.market.get=beforeItemInfo,beforeGet
 -- Lightweight UI smoke with synthetic frames. This is not a real client test.
 unpack=unpack or table.unpack
 local widgets={}

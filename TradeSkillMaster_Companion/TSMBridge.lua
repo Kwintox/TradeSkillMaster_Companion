@@ -30,30 +30,10 @@ function B.regionRate(item)
     local n=call("GetCustomPriceValue","dbregionsalerate * 1000",item)
     return type(n)=="number" and n>=0 and n<=1000 and n/1000 or nil
 end
-function B.priceSourceExists(source)
-    local valid=call("IsCustomPriceValid",source); return valid==true
-end
-function B.destroySource()
-    -- Isolated, read-only adapter for the current TSM SV schema.
-    local db=_G.TradeSkillMasterDB
-    return type(db)=="table" and type(db["g@ @coreOptions@destroyValueSource"])=="string"
-        and db["g@ @coreOptions@destroyValueSource"]:lower() or nil
-end
-function B.destroyTrusted()
-    -- Only a named conservative source known from the V5 profile is accepted.
-    -- The public API cannot request the DISENCHANT method explicitly.
-    local source=B.destroySource()
-    local db=_G.TradeSkillMasterDB
-    local sources=type(db)=="table" and db["g@ @userData@customPriceSources"]
-    local formula=type(sources)=="table" and sources.ffresale
-    return source=="ffresale" and type(formula)=="string"
-        and formula:lower():gsub("%s+","")=="check(dbminbuyout,min(dbminbuyout,dbrecent,dbmarket,dbregionsaleavg))"
-        and B.priceSourceExists("ffresale")
-end
 function B.itemInfo(link, actualBound)
     local api=C_Item and C_Item.GetItemInfo or GetItemInfo
     if type(api)~="function" or type(link)~="string" then return {} end
-    local ok,n,_,quality,_,_,_,_,stack,slot,_,vendor,classId,subClassId,bindType=pcall(api,link)
+    local ok,n,_,quality,itemLevel,_,_,_,stack,slot,_,vendor,classId,subClassId,bindType=pcall(api,link)
     if not ok then return {} end
     local bound
     if actualBound==true or bindType==1 then bound=true
@@ -65,7 +45,8 @@ function B.itemInfo(link, actualBound)
         local ok2,v=pcall(C_SpellBook.IsSpellInSpellBook,13262,Enum.SpellBookSpellBank.Player,false)
         known=ok2 and v==true
     end
-    return {name=n,classId=classId,quality=quality,bound=bound,vendor=vendor,stack=stack,deGear=deGear==true, dataComplete=type(classId)=="number" and type(quality)=="number",deLocal=known,questOnly=bindType==4 or classId==12}
+    if not known and IsSpellKnown then known=IsSpellKnown(13262)==true end
+    return {name=n,classId=classId,quality=quality,itemLevel=itemLevel,bound=bound,vendor=vendor,stack=stack,deGear=deGear==true, dataComplete=type(classId)=="number" and type(quality)=="number",deLocal=known,questOnly=bindType==4 or classId==12}
 end
 function B.binding(data)
     if not data or not data.guid or not C_Item or type(C_Item.GetItemLocation)~="function" then return nil end

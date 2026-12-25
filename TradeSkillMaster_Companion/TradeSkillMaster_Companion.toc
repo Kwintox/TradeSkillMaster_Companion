@@ -5,7 +5,7 @@
 ## X-Category: Auction/Economy
 ## X-License: MIT
 ## X-Website: https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion
-## Version: 0.10.1-beta
+## Version: 0.11.0-beta
 ## SavedVariables: TSMCompanionDB
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper, TradeSkillMaster_Companion_Data
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
@@ -15,6 +15,7 @@ MarketFeed.lua
 TSMBridge.lua
 Ledger.lua
 Market.lua
+Disenchant.lua
 Recommendation.lua
 Deals.lua
 Inventory.lua

@@ -39,6 +39,7 @@ local function parse(text,needed,consume)
     return not first and valid,columns
 end
 function L.refresh()
+    C.disenchant.refresh()
     local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.saleRecords={};L.statsCache={};L.adaptiveCache={};L.profit=nil;L.updated=nil;L.salesReady=false;L.expiryReady=false;L.priceReady=false;L.previousGross=nil
     if not realm or type(db)~="table" then L.status="TSM ledger unavailable";return false end
     local prefix="r@"..realm.."@internalData@"

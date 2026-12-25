@@ -119,23 +119,19 @@ The panel shows the proposed quantity, total purchase cost, estimated net profit
 | --- | --- |
 | Vendor | NPC merchant value for the proposed units minus the actual search-result buyout. No AH cut is charged on merchant proceeds. |
 | AH | Resale is capped by the conservative market estimate and the lowest remaining competing offer; deduct AH commission and an additional configurable listing reserve. A qualified candidate requires a complete result, recent timestamped provider pricing and sufficient regional sale rate. If the purchase would remove the cheapest listing, a complete search can use historical prices capped by remaining competition. This estimate always requires review. Missing evidence is Review or excluded. |
-| Disenchant | Estimate conservative materials using the trusted TSM destroy source, then subtract a configurable DE risk discount, AH commission and reserve. Always marked Review because disenchant eligibility, material yields and sale prices are uncertain. |
+| Disenchant | Estimate materials using the Companion's disenchant model, then subtract a configurable DE risk discount, AH commission and reserve. Always marked Review because disenchant eligibility, material yields and sale prices are uncertain. |
 
 Default deal rules: at least 1 silver net profit and 20% ROI; no more than 10 gold per proposed purchase; minimum 10% regional sale rate; 5% reserve after AH commission; 25% DE haircut; at most 20 commodity units. These are configurable screening thresholds, not guarantees. A commodity result is priced per unit, whereas an ordinary Forever item search result's quantity can count matching auctions: one ordinary buyout purchases one item. Own/unknown-ownership results are excluded, and remaining cheap quantity prevents an inflated flip estimate.
 
 Only the most recent bounded result sets are held in memory (up to 64 search keys, 80 rows per key). Results expire after two minutes or on closing the AH. Partial or truncated results cannot qualify as complete AH opportunities. This is not a full AH scan or a copy of TSM's search interface; browse summaries alone are not buyable listings. With no recent provider timestamp, vendor deals can still qualify, whereas AH/DE review estimates need the explicit review toggle.
 
-### Disenchant price configuration
+### Disenchant estimates
 
-TSM's `destroy` value can be inflated if its price source relies on historical asking prices. This version trusts only the named conservative TSM custom source `ffresale`, with the following formula (whitespace and case ignored):
+Disenchant estimates work with standard TSM price sources and default TSM settings. The Companion estimates each material's value from conservative AH quotes and uses eligible personal sales through its existing price model. If a listing quote is unavailable, sufficiently sampled personal sales from the last two days can provide the price. It deducts the configured AH cut. A required material with no usable price makes the estimate unavailable.
 
-```text
-check(dbminbuyout, min(dbminbuyout, dbrecent, dbmarket, dbregionsaleavg))
-```
+The starter model uses conservative minimum quantities within each documented loot outcome, weighted by its chance. It covers common armor and weapon brackets. The rare crystal jackpot is excluded from the starting estimate for blues. Low-level rare gear below item level 20 needs history because published sources disagree. See the [Forever disenchanting table](https://www.60.tools/auction-house/disenchanting) and [Forever disenchant odds](https://bootybaybroker.com/forever/crafting/disenchant) for the public game mechanics used to cross-check the starter model.
 
-Create or select this custom source in TSM's Custom Sources, then select `ffresale` as its Destroy Value Price Source and reload. The Companion does **not** make this configuration change automatically. Without a trusted source, DE recommendations are restricted.
-
-Only eligible-looking gear is considered; actual disenchantability, skill requirements and material sales are not guaranteed. A recommendation never performs an action on your behalf.
+When TSM's Destroy window has recorded at least 12 valid casts on the same item, the Companion blends those outcomes with the baseline. Items outside the baseline use recorded outcomes alone once the same threshold is met. The Companion reads the latest 100 log entries from the last 60 days for the Disenchant spell. Actual drops vary by cast. Disenchant suggestions use the configured DE margin and existing market freshness safeguards. Soulbound gear requires the current character to know Disenchant.
 
 ## Optional: genuine 24-hour market history
 

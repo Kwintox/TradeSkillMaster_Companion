@@ -89,7 +89,14 @@ function C.installTooltip()
         end
         if s.showRecommendation and r.rounds and r.rounds>0 then line("Expired rounds",tostring(r.rounds)) end
         if s.showVendor then money("Vendor price",r.vendor) end
-        if s.showDE then money("Disenchant value",r.de) end
+        if s.showDE then
+            if r.de then
+                money("Disenchant value",r.de)
+                if r.deSamples and r.deSamples>0 then line("Recorded disenchants",tostring(r.deSamples)) end
+            elseif r.deUnknown then
+                line("Disenchant value","Unavailable")
+            end
+        end
     end)
     local frame=CreateFrame("Frame")
     frame:RegisterEvent("MODIFIER_STATE_CHANGED")

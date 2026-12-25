@@ -54,14 +54,9 @@ function R.forItem(link,bound)
     local price=(info.bound==true or info.questOnly) and {} or C.market.get(item)
     local rounds=C.ledger.rounds(item,C.db.settings.expiryDays)
     local adaptive=C.ledger.adaptive(item,C.db.settings.personalSaleDays)
-    local de,deUnknown=nil,false
-    if info.deGear and (info.bound==false or info.deLocal) then
-        if C.bridge.destroyTrusted() then
-            local gross=C.bridge.price("destroy",item)
-            if C.validPrice(gross) then de=math.floor(gross*(1-C.db.settings.ahCut/100)) end
-        end
-        deUnknown=not C.validPrice(de)
-    end
+    local estimate=C.disenchant.estimate(item,info)
+    local de=estimate and estimate.net
+    local deUnknown=info.deGear and (info.bound==false or info.deLocal) and not de
     local blocked
     local floor=C.bridge.price("auctioningopmin",item)
     if C.validPrice(floor) and C.validPrice(price.minbuyout) and price.minbuyout<floor then
@@ -71,6 +66,6 @@ function R.forItem(link,bound)
         adaptive=adaptive,deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,day=price.day,buyout=price.minbuyout,
         verified=price.verified,verifiedDay=price.verifiedDay,providerNet=price.providerNet,blocked=blocked},C.db.settings)
     return {item=item,name=info.name or link,action=action,reason=reason,price=price,vendor=info.vendor,de=de,
-        adaptive=adaptive,deUnknown=deUnknown,rounds=rounds,estimated=action=="AH" and price.net or action=="Disenchant" and de
+        adaptive=adaptive,deUnknown=deUnknown,deSamples=estimate and estimate.samples,rounds=rounds,estimated=action=="AH" and price.net or action=="Disenchant" and de
             or action=="Vendor" and info.vendor or nil}
 end

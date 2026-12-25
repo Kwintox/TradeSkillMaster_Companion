@@ -161,7 +161,6 @@ function D.analyze()
             end
         end
     end
-    local destroyTrusted=C.bridge.destroyTrusted()
     for item,g in pairs(byItem) do
         D.analyzedItems=D.analyzedItems+1
         local offers=g.offers
@@ -188,10 +187,10 @@ function D.analyze()
                 end
                 local info=C.bridge.itemInfo(best.link,false)
                 local price=C.market.get(item,true)
-                local deGross=destroyTrusted and info.deGear and C.bridge.price("destroy",item) or nil
+                local de=C.disenchant.estimate(item,info)
                 local offer={item=item,link=best.link,name=info.name or best.link,cost=best.unit*qty,qty=qty,
                     owned=best.owned,ownerKnown=best.ownerKnown,stamp=g.time}
-                for _,result in ipairs(D.evaluate(offer,info,price,competition,g.full,s,deGross)) do
+                for _,result in ipairs(D.evaluate(offer,info,price,competition,g.full,s,de and de.gross)) do
                     result.evidence=result.route=="Vendor" and "High" or result.review and "Low" or "Medium"
                     result.competition=competition
                     result.offerCount=#offers

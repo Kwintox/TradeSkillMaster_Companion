@@ -280,7 +280,7 @@ local function market(parent)
     local coverage=detail("Items with a tracked buy",-190)
     local snapshots=detail("24-hour price history",-220)
     local source=detail("Sales data",-250)
-    local de=detail("Disenchant prices",-280)
+    local de=detail("Recorded disenchants",-280)
     local previous=detail("Previous 30-day AH earnings",-310)
     local waiting={}
     local learning=text(parent,"GameFontHighlightSmall","",0,-356,685)
@@ -330,7 +330,7 @@ local function market(parent)
         end
         snapshots:SetText(count>0 and count.." saved price snapshots" or "No recent price snapshots")
         source:SetText(L.priceReady and "Last saved TSM records" or "Unavailable")
-        de:SetText(C.bridge.destroyTrusted() and "Available" or "Unverified")
+        de:SetText(tostring(C.disenchant.historyCount()))
         local status
         if not C.db.settings.useAdaptiveSales then status="Off"
         elseif not L.priceReady or not L.expiryReady then status="Waiting for saved sales and expiries"
