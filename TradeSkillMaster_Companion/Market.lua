@@ -19,14 +19,16 @@ local function median(samples,now)
     return math.floor(n%2==1 and values[a+1] or (values[a]+values[a+1])/2),n
 end
 M.median=median
-function M.prune()
-    local now=C.now()
-    for realm,items in pairs(C.db.observations) do
-        if type(items)~="table" then C.db.observations[realm]=nil
+local liveLimit=500
+local liveCounts={}
+local lastPrunedHour
+local function pruneHistory(history,now,limit,keep)
+    for realm,items in pairs(history) do
+        if type(items)~="table" then history[realm]=nil
         else
             local candidates={}
             for item,record in pairs(items) do
-                if type(record)~="table" or type(record.samples)~="table" or type(record.lastSeen)~="number" or record.lastSeen<=now-7*WINDOW then
+                if type(record)~="table" or type(record.samples)~="table" or type(record.lastSeen)~="number" or record.lastSeen<=now-keep then
                     items[item]=nil
                 else
                     for bucket,s in pairs(record.samples) do
@@ -35,14 +37,77 @@ function M.prune()
                     candidates[#candidates+1]={item=item,time=record.lastSeen}
                 end
             end
-            if #candidates>2000 then
+            if #candidates>limit then
                 table.sort(candidates,function(a,b)return a.time>b.time end)
-                for i=2001,#candidates do items[candidates[i].item]=nil end
+                for i=limit+1,#candidates do items[candidates[i].item]=nil end
             end
-            if not next(items) then C.db.observations[realm]=nil end
+            if not next(items) then history[realm]=nil end
         end
     end
 end
+function M.prune()
+    local now=C.now()
+    pruneHistory(C.db.observations,now,2000,7*WINDOW)
+    if type(C.db.liveHistory)=="table" then pruneHistory(C.db.liveHistory,now,liveLimit,WINDOW) end
+    liveCounts={}
+    lastPrunedHour=math.floor(now/3600)
+end
+
+function M.recordSearch(prices)
+    if C.readOnly or not C.db or not next(prices) then return end
+    local _,key=C.realm()
+    if not key then return end
+    local now=C.now()
+    local hour=math.floor(now/3600)
+    if lastPrunedHour~=hour then M.prune() end
+    if type(C.db.liveHistory)~="table" then C.db.liveHistory={} end
+    local items=C.db.liveHistory[key]
+    if type(items)~="table" then items={};C.db.liveHistory[key]=items end
+    local count=liveCounts[key]
+    if count==nil then
+        count=0
+        for _ in pairs(items) do count=count+1 end
+    end
+    for item,price in pairs(prices) do
+        if C.validPrice(price) then
+            local record=items[item]
+            if not record and count<liveLimit then
+                record={samples={}}
+                items[item]=record
+                count=count+1
+            end
+            if record then
+                record.samples[hour]={time=now,price=price}
+                record.lastSeen=now
+            end
+        end
+    end
+    liveCounts[key]=count
+end
+
+local function searchSamples(item)
+    local _,key=C.realm()
+    local history=C.db.liveHistory
+    local items=key and type(history)=="table" and history[key]
+    local record=type(items)=="table" and items[item]
+    return type(record)=="table" and record.samples or nil
+end
+
+function M.searchStatus()
+    local _,key=C.realm()
+    local history=C.db.liveHistory
+    local items=key and type(history)=="table" and history[key]
+    local count,now=0,C.now()
+    if type(items)=="table" then
+        for _,record in pairs(items) do
+            if type(record)=="table" and type(record.lastSeen)=="number"
+                and record.lastSeen>now-WINDOW and record.lastSeen<=now then count=count+1 end
+        end
+    end
+    if count==0 then return "Waiting for completed AH searches" end
+    return count..(count==1 and " item" or " items").." logged from AH searches"
+end
+
 function M.observe(item,buyout,recent,count,includeTrend)
     if C.readOnly or not C.validPrice(buyout) then return nil,0 end
     local _,key=C.realm();if not key then return nil,0 end
@@ -153,6 +218,19 @@ function M.get(item,skipObservation)
     local region=b.price("dbregionsaleavg",item)
     local count=b.price("dbnumauctions",item)
     local provider,stamp,day,n,trend,itemStamp=M.provider(item)
+    local searchTrend,searchCount
+    if not skipObservation then
+        local samples=searchSamples(item)
+        if samples then
+            searchTrend=M.trend(samples,C.now())
+            local _,count=median(samples,C.now())
+            searchCount=count
+        end
+    end
+    local trendSource=trend and "provider"
+    if searchTrend and (not trend or searchTrend.lastAt>=trend.lastAt) then
+        trend,trendSource=searchTrend,"search"
+    end
     local observed,obsCount,localTrend=nil,0,nil
     if not skipObservation then observed,obsCount,localTrend=M.observe(item,buy,recent,count,not trend) end
     local fresh=stamp and C.now()-stamp<=C.db.settings.maxPriceAgeHours*3600 and C.validPrice(provider) or false
@@ -182,7 +260,8 @@ function M.get(item,skipObservation)
         verifiedDay=day~=nil, verified=fresh==true, stamp=stamp,
         providerNet=fresh and math.floor(provider*afterCut) or nil,
         source=fresh and "Provider snapshot" or "TSM observation (age unknown)", rate=b.regionRate(item),
-        trend=trend,localTrend=localTrend,verifiedSamples=n or 0,localSamples=obsCount or 0,
+        trend=trend,trendSource=trendSource,searchSamples=searchCount or 0,
+        localTrend=localTrend,verifiedSamples=n or 0,localSamples=obsCount or 0,
         verifiedItemStamp=itemStamp,
         auctionCount=count,personal=personal,personalApplied=personalApplied }
 end

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0-beta
+
+- Build timestamped market history automatically from completed AH item searches, including existing TSM searches. No external collector is needed for search-based trends.
+- Show AH search history separately from synced TSM snapshots. Keep Deal Finder capture independent and opt-in.
+
 ## 0.14.1-beta
 
 - Show why the AH trend is missing in Shift tooltips, and display an unverified local trend when there is enough observed price history.

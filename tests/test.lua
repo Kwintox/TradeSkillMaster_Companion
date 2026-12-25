@@ -64,7 +64,7 @@ eq(snapshots({330,350,380},{6,5,4}).rebounding,false,"rebound older than three h
 eq(snapshots({330,380,380},{3,0,0}),nil,"duplicate timestamps do not create a trend")
 local function currentDecision(trend,ownSale,rounds)
     return decide({vendor=400,ah=365,listingNet=370,recentNet=375,
-        trend=trend,ownSaleGross=ownSale,rounds=rounds})
+        trend=trend,trendVerified=true,ownSaleGross=ownSale,rounds=rounds})
 end
 eq(currentDecision(rebound),"Hold","recent rebound toward a supported price favors waiting")
 eq(currentDecision(falling,1000),"Vendor","higher personal sales cannot outweigh a falling trend")
@@ -353,6 +353,19 @@ C.market.get=function()return {resale=5000,verified=true,rate=.5}end
 eq(D.setActive(true),false,"closed auction house")
 D.onOpen()
 eq(D.capture("Item",{itemID=1,itemLevel=0}),false,"explicit opt-in")
+eq(C.market.searchStatus(),"1 item logged from AH searches","completed search is recorded with Deal Finder paused")
+eq(next(D.snapshots),nil,"automatic history does not start Deal Finder")
+local historyTest=C.db.liveHistory["Normal-Horde"]
+eq(historyTest["i:1"].samples[math.floor(now/3600)].price,1000,"record lowest eligible quote")
+local sameHistory=historyTest["i:1"].samples[math.floor(now/3600)]
+C_AuctionHouse.HasFullItemSearchResults=function() return false end
+D.capture("Item",{itemID=1,itemLevel=0})
+eq(historyTest["i:1"].samples[math.floor(now/3600)],sameHistory,"partial result does not replace valid history")
+C_AuctionHouse.HasFullItemSearchResults=function() return true end
+itemRows[1].containsAccountItem=true
+D.capture("Item",{itemID=1,itemLevel=0})
+eq(historyTest["i:1"].samples[math.floor(now/3600)],sameHistory,"own cheapest listing is not replaced by a higher listing")
+itemRows[1].containsAccountItem=false
 eq(D.setActive(true),true,"capture enabled with AH open")
 eq(D.capture("Item",{itemID=1,itemLevel=0}),true,"capture via item result API")
 found=D.analyze()
@@ -654,6 +667,22 @@ eq(a.factor<1,true,"poor outcomes discount AH")
 eq(L.adaptive("unknown-test",7).factor,1,"no evidence neutral")
 L.expiryReady=false
 eq(L.adaptive("adaptive-test",7),nil,"missing expiry history")
+local liveHistoryBefore,liveNow=C.db.liveHistory,now
+C.db.liveHistory={}
+for i=0,2 do
+    now=liveNow+i*3600
+    C.market.recordSearch({["i:814"]=1000+i*50})
+end
+local live=C.market.get("i:814")
+eq(live.trendSource,"search","in-game search history provides a timestamped trend without Python")
+eq(live.searchSamples,3,"hourly searches build a three-point history")
+eq(live.trend.rebounding,true,"in-game search history can show a rebound")
+eq(live.verified,false,"live search does not mislabel TSM's quote as provider-verified")
+eq(C.market.get("i:814",true).trendSource,nil,"Deal Finder remains independent of passive history")
+now=now+25*3600
+C.market.prune()
+eq(C.market.searchStatus(),"Waiting for completed AH searches","expired search history is pruned")
+C.db.liveHistory,now=liveHistoryBefore,liveNow
 local savedFeed,savedLoaded,savedNow,savedBuy=C.feed,C.marketFeedLoaded,now,prices.dbminbuyout
 C.feed={schema=1,realms={}}
 C.marketFeedLoaded=false

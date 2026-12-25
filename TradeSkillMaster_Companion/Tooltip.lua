@@ -81,12 +81,15 @@ function C.installTooltip()
             if trend then
                 local change=trend.recentChange
                 local rgb=change>=5 and { .32,.87,.64 } or change<=-5 and { 1,.42,.42 } or nil
-                local label=p.trend and "Recent AH trend" or "Observed AH trend (unverified)"
+                local label=p.trend and "Synced AH trend" or "Observed AH trend (unverified)"
+                if p.trendSource=="search" then label="AH search trend" end
                 line(label,string.format("%+.1f%% over %.1fh",change,trend.recentSpan/3600),rgb)
                 if p.trend and trend.earlierHigh then
                     local elapsed=(trend.lastAt-trend.earlierHighAt)/3600
                     line("Earlier AH high",string.format("%s · %.1fh earlier",C.money(trend.earlierHigh),elapsed))
                 end
+            elseif (p.searchSamples or 0)>0 then
+                line("AH trend","AH search history: "..p.searchSamples.." snapshots")
             elseif p.verifiedItemStamp and C.now()-p.verifiedItemStamp>21600 then
                 line("AH trend","Latest item snapshot is over 6h old")
             elseif (p.verifiedSamples or 0)>0 then
@@ -94,7 +97,7 @@ function C.installTooltip()
             elseif C.marketFeedLoaded then
                 line("AH trend","No verified snapshots for this item")
             else
-                line("AH trend","No verified history ("..(p.localSamples or 0).." local)")
+                line("AH trend","Waiting for timestamped AH searches")
             end
         end
         if showAH and p.personal then money("Your usual sale price",p.personal.median) end

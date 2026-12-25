@@ -74,19 +74,40 @@ local function readOffer(kind,key,index)
     return {link=r.itemLink,unit=r.buyoutAmount,available=r.quantity,owned=own,
         ownerKnown=type(r.containsAccountItem)=="boolean",commodity=false}
 end
+-- Only record complete, already-issued searches. An own or unknown
+-- cheapest listing cannot be substituted with a more expensive result.
+local function saveSearchPrices(rows)
+    local cheapest={}
+    for _,row in ipairs(rows) do
+        local item=C.bridge.item(row.link)
+        if item then
+            local previous=cheapest[item]
+            local valid=row.ownerKnown and not row.owned
+            if not previous or row.unit<previous.unit or (row.unit==previous.unit and not valid) then
+                cheapest[item]={unit=row.unit,valid=valid}
+            end
+        end
+    end
+    local prices={}
+    for item,row in pairs(cheapest) do if row.valid then prices[item]=row.unit end end
+    C.market.recordSearch(prices)
+end
 function D.capture(kind,key)
-    if not D.active or not D.open or not C.db or not C.db.settings.enabled then return false end
+    if not D.open or not C.db or not C.db.settings.enabled then return false end
     if kind~="Commodity" and kind~="Item" then return false end
     local id=identity(kind,key);if not id then return false end
     local count=api(kind=="Commodity" and "GetNumCommoditySearchResults" or "GetNumItemSearchResults",key)
     if type(count)~="number" or count<0 or count~=math.floor(count) then return false end
     local full=api(kind=="Commodity" and "HasFullCommoditySearchResults" or "HasFullItemSearchResults",key)==true
     local rows={};local truncated=count>MAX_RESULTS
+    if not D.active and (C.readOnly or not full or truncated) then return false end
     for i=1,math.min(count,MAX_RESULTS) do
         local row=readOffer(kind,key,i)
         if row then rows[#rows+1]=row
         else full=false end -- missing/bid-only data cannot prove complete competition
     end
+    if full and not truncated then saveSearchPrices(rows) end
+    if not D.active then return false end
     local now=C.now()
     D.snapshots[id]={rows=rows,time=now,serial=D.generation+1,full=full and not truncated,truncated=truncated,count=count}
     D.events=D.events+1;D.generation=D.generation+1

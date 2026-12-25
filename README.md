@@ -139,6 +139,12 @@ Install [forever-db by Fatedfr](https://www.curseforge.com/wow/addons/forever-db
 - Your results from different items can be pooled when the same compatible loot table covers them. Once that pool has 12 valid casts, it can refine the estimate for an item even if you've never disenchanted that item before. Without a verified shared table, the Companion uses its bracket estimate and can refine it from exact-item history.
 - Hold Shift to see **Yield source** and the sample count when observations contribute. The Companion reads the latest 100 log entries from the last 60 days for the Disenchant spell. Actual drops vary by cast. Disenchant suggestions use the configured DE margin and existing market freshness safeguards. Soulbound gear requires the current character to know Disenchant.
 
+## Automatic AH history
+
+The Companion records completed, bounded AH item and commodity results when the AH is open, including results from searches TSM already runs. It issues no searches, purchases or bids. It stores one timestamped lowest eligible listing per item per hour, separately from Desktop App observations. The live search history is bounded to 500 item entries per auction house and 24 hours. Inspect it in **Market → Details → Automatic AH history**.
+
+Search-based trends need three complete results for the same item spanning at least two hours. The tooltip labels the source as **AH search trend**. Browsing a summary or hovering a bag item alone cannot create a live search result for it. Deal Finder's scan capture remains a separate opt-in control.
+
 ## Optional: genuine 24-hour market history
 
 The main addon requires no Python or external helper. It works with TSM's public API and records distinct local price changes for observed items. Those local observations are **not verified provider download timestamps**; unchanged fingerprints are not repeatedly counted.
@@ -159,7 +165,7 @@ The local data addon's folder is separate from the manager-installed Companion. 
 
 - No account linking, telemetry, network calls, credentials, or remote data submission in the Companion or collector. Deal results are kept in memory only, not saved or exported.
 - TSM files and operations are read only. The addon may inspect the player's carried items, TSM price sources and saved sale/expiry ledger in memory; it does not transmit or copy transaction records to the repository.
-- Preferences and bounded local observations are saved in WoW's own `TradeSkillMaster_Companion.lua` SavedVariables file.
+- Preferences, bounded local observations and timestamped AH search prices are saved in WoW's own `TradeSkillMaster_Companion.lua` SavedVariables file.
 - The collector writes only its local cache in `WTF/TradeSkillMaster_Companion_MarketCache.json` and `Interface/AddOns/TradeSkillMaster_Companion_Data/`. Snapshot data contains realm/faction, timestamps, item keys and prices, not personal transactions.
 - Install packages contain an explicit allowlist of addon runtime files and the MIT license. No helper, generated feed, account data or third-party TSM files are bundled.
 - Never attach full SavedVariables, AppData.lua, credentials or account folders to public bug reports. See [SECURITY.md](SECURITY.md) for reporting.

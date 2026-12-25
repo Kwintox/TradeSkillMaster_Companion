@@ -38,7 +38,7 @@ function R.decide(x,s)
         return "AH",factor>1 and "Personal sales support AH" or (rounds>0 and "AH still best after expires" or "Best risk-adjusted return")
     end
     local trend=x.trend
-    if alternative and x.verified and trend and trend.rebounding and rounds<3 then
+    if alternative and x.trendVerified and trend and trend.rebounding and rounds<3 then
         local ownSale=C.validPrice(x.ownSaleGross) and x.ownSaleGross or 0
         local reference=math.max(ownSale,trend.reference or 0)
         local hasDemand=ownSale>0 or (type(x.rate)=="number" and x.rate>=.1)
@@ -79,11 +79,12 @@ function R.forItem(link,bound)
         blocked="Below TSM minimum (check posting scan)"
     end
     local ownSale
-    if C.db.settings.usePersonalSales and price.verified and price.trend and price.trend.rebounding then
+    local trendVerified=price.verified or price.trendSource=="search"
+    if C.db.settings.usePersonalSales and trendVerified and price.trend and price.trend.rebounding then
         ownSale=C.ledger.saleStats(item,1)
     end
     local action,reason=R.decide({quality=info.quality,bound=info.bound,questOnly=info.questOnly,vendor=info.vendor,de=de,deLocal=info.deLocal,
-        adaptive=adaptive,deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,trend=price.trend,
+        adaptive=adaptive,deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,trend=price.trend,trendVerified=trendVerified,
         verified=price.verified,providerNet=price.providerNet,blocked=blocked,
         listingNet=price.listingNet,recentNet=price.recentNet,ownSaleGross=ownSale and ownSale.usable and ownSale.median},C.db.settings)
     return {item=item,name=info.name or link,action=action,reason=reason,price=price,vendor=info.vendor,de=de,
