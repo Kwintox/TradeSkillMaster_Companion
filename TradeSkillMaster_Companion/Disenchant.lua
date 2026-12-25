@@ -205,10 +205,10 @@ function D.estimate(itemString,info)
     if db and matches(db.item[id],info) then
         local community,count=observedReference(db,id)
         if community then
-            yields,providerSamples,source=community,count,"ForeverDB.net observed drops"
+            yields,providerSamples,source=community,count,"ForeverDB observed drops"
         else
             local reference,referenceID=lootReference(db,id,info,yields)
-            if reference then yields,lootID,source=reference,referenceID,"ForeverDB.net loot table" end
+            if reference then yields,lootID,source=reference,referenceID,"ForeverDB loot table" end
         end
     end
     local cohort=lootID and recordCount>=minimumSamples and groupForLoot(db,lootID,yields,id)

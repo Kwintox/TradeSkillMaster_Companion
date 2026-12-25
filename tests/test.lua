@@ -187,7 +187,7 @@ TradeSkillMasterDB["g@ @internalData@destroyingHistory"]=nil
 estimator.refresh()
 local fresh=estimator.estimate("i:1",deInfo)
 eq(fresh.net,1282,"new item uses the mapped table average without personal drops")
-eq(fresh.source,"ForeverDB.net loot table","one community sample does not override the table")
+eq(fresh.source,"ForeverDB loot table","one community sample does not override the table")
 eq(providerLoads,1,"load ForeverDB on demand once")
 eq(estimator.estimate("i:4",deInfo).net,855,"conflicting loot row falls back to the Forever bracket")
 local groupedHistory={}
@@ -202,7 +202,7 @@ eq(pooled.pooled,true,"shared sample origin is reported")
 eq(pooled.net>fresh.net,true,"pooled results refine the expected value")
 eq(estimator.estimate("i:4",deInfo).samples,0,"different loot table stays isolated")
 dbFixture.dis[1].n=12
-eq(estimator.estimate("i:1",deInfo).source,"ForeverDB.net observed drops","sufficient community data takes precedence")
+eq(estimator.estimate("i:1",deInfo).source,"ForeverDB observed drops","sufficient community data takes precedence")
 dbFixture.meta.schema=2
 eq(estimator.estimate("i:1",deInfo).source,"Forever item bracket","incompatible schema falls back")
 _G.ForeverDB=nil

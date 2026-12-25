@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1-beta
+
+- Correct the provider name and installation link to the forever-db data addon by Fatedfr.
+
 ## 0.12.0-beta
 
 - Use exact-item loot lookups and sufficiently sampled drops from the optional, separately installed ForeverDB addon.
