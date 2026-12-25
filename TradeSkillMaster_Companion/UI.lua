@@ -107,7 +107,8 @@ local function market(parent)
     text(parent,"GameFontHighlightSmall","Without the optional collector, local observations are recorded only when the price fingerprint changes. Their provider timestamp cannot be verified.",0,-131,650)
     local ledgerText=text(parent,"GameFontHighlight","",0,-188,650)
     local deText=text(parent,"GameFontHighlight","",0,-216,650)
-    text(parent,"GameFontHighlightSmall","The Companion never changes TSM source code or creates, cancels, sells or disenchants items. The installation guide describes the optional local collector.",0,-256,650)
+    U.personalStatus=text(parent,"GameFontHighlight","",0,-244,650)
+    text(parent,"GameFontHighlightSmall","The Companion never changes TSM source code or creates, cancels, sells or disenchants items. The installation guide describes the optional local collector.",0,-282,650)
     U.refreshMarket=function()
         local _,key=C.realm()
         local feed=C.feed and C.feed.realms and C.feed.realms[key]
@@ -122,6 +123,7 @@ local function market(parent)
         timestampText:SetText(latest and ("Last provider update: "..math.floor((C.now()-latest)/60).." minutes ago") or "No timestamped provider feed loaded.")
         ledgerText:SetText("Accounting: "..C.ledger.status)
         deText:SetText("Disenchant pricing: "..(C.bridge.destroyTrusted() and "conservative TSM source detected" or "unverified; DE recommendations restricted"))
+        U.personalStatus:SetText("Own AH sale prices: "..(C.ledger.priceReady and "saved ledger available" or "unavailable"))
     end
     U.refreshMarket()
 end
@@ -130,11 +132,11 @@ local function settings(parent)
     text(parent,"GameFontNormal","Recommendation settings",0,-1)
     local fields={}
     local keys={{"ahCut","AH commission (%)"},{"expiryDays","Expiry history (days)"},{"holdDip","Hold price dip (%)"},
-        {"minDEMargin","Minimum DE margin (%)"},{"minAHMargin","Minimum AH margin (%)"},{"minExtraCopper","Minimum extra copper"},{"maxPriceAgeHours","Max provider age (hours)"}}
+        {"minDEMargin","Minimum DE margin (%)"},{"minAHMargin","Minimum AH margin (%)"},{"minExtraCopper","Minimum extra copper"},{"maxPriceAgeHours","Max provider age (hours)"},{"personalSaleDays","Own sale history (days)"}}
     for i,pair in ipairs(keys) do fields[pair[1]]=edit(parent,pair[2],0,-35-(i-1)*29,s[pair[1]]) end
     for i=1,6 do fields["weight"..i]=edit(parent, (i==6 and "5+ expiries" or (i-1).." expiries").." (%)",340,-35-(i-1)*29,s.expiryWeights[i],56) end
     local switches={}
-    switches.enabled=checkbox(parent,"Enable Companion",0,-255,s.enabled,function(v)s.enabled=v end)
+    switches.enabled=checkbox(parent,"Enable Companion",0,-255,s.enabled,function(v)s.enabled=v;if not v then C.deals.setActive(false) end;C.deals.generation=C.deals.generation+1 end)
     switches.tooltip=checkbox(parent,"Enable tooltip",0,-282,s.tooltip,function(v)s.tooltip=v end)
     switches.showMarket=checkbox(parent,"Show market values",0,-309,s.showMarket,function(v)s.showMarket=v end)
     switches.showRecommendation=checkbox(parent,"Show recommendation",0,-336,s.showRecommendation,function(v)s.showRecommendation=v end)
@@ -142,6 +144,7 @@ local function settings(parent)
     switches.showDE=checkbox(parent,"Show DE value",340,-253,s.showDE,function(v)s.showDE=v end)
     switches.allowUnverifiedLiquidation=checkbox(parent,"Allow unverified AH liquidation",340,-280,s.allowUnverifiedLiquidation,function(v)s.allowUnverifiedLiquidation=v end)
     switches.minimap=checkbox(parent,"Show minimap button",340,-307,s.minimap,function(v)s.minimap=v;U.updateMinimap() end)
+    switches.usePersonalSales=checkbox(parent,"Cap resale by own actual sales",340,-334,s.usePersonalSales,function(v)s.usePersonalSales=v;C.deals.generation=C.deals.generation+1 end)
     local feedback=text(parent,"GameFontHighlightSmall","Numeric settings take effect on Save.",0,-369,620)
     U.refreshSettings=function()
         s=C.db.settings
@@ -153,12 +156,143 @@ local function settings(parent)
         if C.readOnly then feedback:SetText("Newer settings schema — read-only.");return end
         for _,pair in ipairs(keys) do s[pair[1]]=tonumber(fields[pair[1]]:GetText()) or s[pair[1]] end
         for i=1,6 do s.expiryWeights[i]=tonumber(fields["weight"..i]:GetText()) or s.expiryWeights[i] end
-        C.sanitizeSettings();U.refreshSettings();feedback:SetText("Settings saved.")
+        C.sanitizeSettings();C.deals.generation=C.deals.generation+1;U.refreshSettings();feedback:SetText("Settings saved.")
     end)
     button(parent,"Reset defaults",440,-365,130,function()
-        C.resetSettings();U.refreshSettings();U.updateMinimap();feedback:SetText("Defaults restored.")
+        C.resetSettings();C.deals.generation=C.deals.generation+1;U.refreshSettings();U.updateMinimap();feedback:SetText("Defaults restored.")
     end)
 end
+
+local function deals(parent)
+    local D=C.deals
+    text(parent,"GameFontNormalLarge","Deal Finder",0,-4,350)
+    local status=text(parent,"GameFontHighlightSmall","",0,-31,650)
+    local hint=text(parent,"GameFontHighlightSmall","",0,-50,650)
+    local filter="All";local pool={}
+    local capture,refresh,render
+    capture=button(parent,"Start capture",0,-75,120,function()
+        if D.active then D.setActive(false) else D.setActive(true) end
+        render()
+    end)
+    button(parent,"Analyze",130,-75,100,function()
+        C.ledger.refresh();D.analyze();render()
+    end)
+    button(parent,"Clear",240,-75,80,function() D.clear();render() end)
+    for i,route in ipairs({"All","AH","Vendor","Disenchant"}) do
+        button(parent,route,(i-1)*100,-108,95,function()filter=route;render() end)
+    end
+    local review=checkbox(parent,"Show Review estimates",414,-108,C.db.settings.dealShowReview,function(v)
+        C.db.settings.dealShowReview=v;render()
+    end)
+    for _,col in ipairs({{"Item",4,210},{"Qty",217,48},{"Route",272,108},{"Cost",380,90},{"Est. profit",476,93},{"ROI",579,68}}) do
+        text(parent,"GameFontHighlightSmall",col[1],col[2],-146,col[3])
+    end
+    local scroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT",parent,"TOPLEFT",2,-168);scroll:SetPoint("BOTTOMRIGHT",parent,"BOTTOMRIGHT",-28,4)
+    local body=CreateFrame("Frame",nil,scroll);body:SetSize(640,1);scroll:SetScrollChild(body)
+    function render()
+        capture:SetText(D.active and "Pause capture" or "Start capture")
+        if D.open and D.ready() and C.db.settings.enabled then capture:Enable() else capture:Disable() end
+        review:SetChecked(C.db.settings.dealShowReview)
+        local now=C.now();local count=0
+        for _,snap in pairs(D.snapshots) do if now-snap.time<=D.ttl then count=count+1 end end
+        local current=D.analyzedGeneration==D.generation
+        if not D.ready() then status:SetText("Auction House API unavailable.")
+        elseif not D.open then status:SetText("Open the Auction House, then start capture.")
+        else status:SetText((D.active and "Capturing existing searches" or "Capture paused").." | "..count.." recent result sets") end
+        local index,hidden=0,0
+        for _,r in ipairs(current and D.open and C.db.settings.enabled and D.rows or {}) do
+            if now-r.stamp<=D.ttl and (filter=="All" or filter==r.route) then
+                if r.review and not C.db.settings.dealShowReview then hidden=hidden+1
+                else
+                    index=index+1
+                    local row=pool[index]
+                    if not row then
+                        row=CreateFrame("Button",nil,body);row:SetSize(638,22)
+                        row.name=text(row,"GameFontHighlightSmall","",4,-3,210)
+                        row.qty=text(row,"GameFontHighlightSmall","",217,-3,48)
+                        row.route=text(row,"GameFontHighlightSmall","",272,-3,105)
+                        row.cost=text(row,"GameFontHighlightSmall","",380,-3,93)
+                        row.profit=text(row,"GameFontHighlightSmall","",476,-3,93)
+                        row.roi=text(row,"GameFontHighlightSmall","",579,-3,60)
+                        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
+                        row:SetScript("OnEnter",function(self)
+                            local r=self.result
+                            if not GameTooltip or not r then return end
+                            GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+                            GameTooltip:SetHyperlink(r.link)
+                            GameTooltip:AddLine("Companion Deal Finder",.32,.87,.64)
+                            GameTooltip:AddLine(r.review and "Review estimate" or "Conservative candidate",.98,.72,.31)
+                            GameTooltip:AddLine(r.reason,.72,.77,.83,true)
+                            GameTooltip:AddDoubleLine("Est. proceeds",C.money(r.value))
+                            GameTooltip:AddDoubleLine("Snapshot age",math.max(0,C.now()-r.stamp).."s")
+                            GameTooltip:AddLine("Recheck availability and final quote before buying.",.72,.77,.83,true)
+                            GameTooltip:Show()
+                        end)
+                        row:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
+                        pool[index]=row
+                    end
+                    row:ClearAllPoints();row:SetPoint("TOPLEFT",body,"TOPLEFT",0,-(index-1)*23)
+                    row.result=r
+                    row.name:SetText(r.name);row.qty:SetText(r.qty)
+                    row.route:SetText(r.review and (r.route.." *") or r.route)
+                    local color=r.review and C.colors.Hold or C.colors[r.route] or C.colors.Hold
+                    row.route:SetTextColor(unpack(color))
+                    row.cost:SetText(C.money(r.cost));row.profit:SetText(C.money(r.profit))
+                    row.roi:SetText(string.format("%.0f%%",r.roi));row:Show()
+                end
+            end
+        end
+        for i=index+1,#pool do pool[i]:Hide();pool[i].result=nil end
+        body:SetHeight(math.max(1,index*23))
+        if not D.open then hint:SetText("No requests or purchases are made by the Companion.")
+        elseif not current and count>0 then hint:SetText("New results available. Analyze to calculate fresh candidates.")
+        elseif count==0 then hint:SetText("Run an AH item search, TSM Shopping or Sniper scan; then Analyze.")
+        else hint:SetText(index.." results | "..hidden.." review hidden | "..(D.analyzedItems or 0).." item types | * Review, "..D.ttl.."s expiry") end
+    end
+    local elapsed,previous=0,nil
+    parent:SetScript("OnUpdate",function(_,dt)
+        elapsed=elapsed+dt
+        if elapsed>=1 then
+            elapsed=0
+            local now,n=C.now(),0
+            for _,snap in pairs(D.snapshots) do if now-snap.time<=D.ttl then n=n+1 end end
+            local fingerprint=table.concat({D.generation,tostring(D.active),tostring(D.open),n},":")
+            if fingerprint~=previous then previous=fingerprint;render() end
+        end
+    end)
+    U.refreshDeals=render
+    render()
+end
+local function dealRules(parent)
+    local s=C.db.settings
+    text(parent,"GameFontNormalLarge","Deal Finder rules",0,-4,620)
+    local keys={{"dealMinProfit","Min. net profit (copper)"},{"dealMinROI","Min. profit / cost (%)"},
+        {"dealMaxBuyout","Max. purchase (copper; 0=off)"},{"dealMinSaleRate","Min. regional sale rate (%)"},
+        {"dealReserve","AH listing reserve (%)"},{"dealDEHaircut","DE risk discount (%)"},
+        {"dealMaxCommodityQty","Max. commodity units"}}
+    local fields={}
+    for i,pair in ipairs(keys) do fields[pair[1]]=edit(parent,pair[2],0,-42-(i-1)*33,s[pair[1]],95) end
+    text(parent,"GameFontHighlightSmall","Vendor uses fixed merchant proceeds. AH estimates deduct commission and reserve, and never exceed known competing prices. DE estimates always require review.",330,-43,340)
+    text(parent,"GameFontHighlightSmall","Only complete AH results with recent provider data and sufficient regional demand qualify as conservative AH candidates. Results expire after two minutes.",330,-135,340)
+    local feedback=text(parent,"GameFontHighlightSmall","Changes apply after analyzing again.",0,-297,660)
+    U.refreshRules=function()
+        s=C.db.settings
+        for _,pair in ipairs(keys) do fields[pair[1]]:SetText(tostring(s[pair[1]])) end
+    end
+    button(parent,"Save rules",0,-327,125,function()
+        if C.readOnly then feedback:SetText("Settings are read-only.");return end
+        for _,pair in ipairs(keys) do s[pair[1]]=tonumber(fields[pair[1]]:GetText()) or s[pair[1]] end
+        C.sanitizeSettings();C.deals.generation=C.deals.generation+1;U.refreshRules()
+        feedback:SetText("Rules saved. Return to Deals and Analyze.")
+    end)
+    button(parent,"Reset deal rules",137,-327,140,function()
+        if C.readOnly then feedback:SetText("Settings are read-only.");return end
+        for _,pair in ipairs(keys) do s[pair[1]]=C.defaults[pair[1]] end
+        C.deals.generation=C.deals.generation+1;U.refreshRules();feedback:SetText("Deal rules restored.")
+    end)
+end
+
 function U.showPage(page)
     U.page=page;setHeader()
     U.pages=U.pages or {}
@@ -166,14 +300,18 @@ function U.showPage(page)
     local parent=U.pages[page]
     if not parent then
         parent=newPage();U.pages[page]=parent
-        if page=="Inventory" then inventory(parent) elseif page=="Market" then market(parent) else settings(parent) end
+        if page=="Inventory" then inventory(parent) elseif page=="Market" then market(parent)
+        elseif page=="Deals" then deals(parent) elseif page=="Deal Rules" then dealRules(parent) else settings(parent) end
     elseif page=="Inventory" then U.refreshInventory(true)
     elseif page=="Market" then U.refreshMarket()
+    elseif page=="Deals" then U.refreshDeals()
+    elseif page=="Deal Rules" then U.refreshRules()
     else U.refreshSettings() end
     parent:Show()
     for title,b in pairs(U.tabs) do if title==page then b:Disable() else b:Enable() end end
 end
-function U.open()
+function U.open(page)
+    if page then U.page=page end
     if not U.frame then
         local f=CreateFrame("Frame","TSMCompanionMainFrame",UIParent,"BackdropTemplate")
         U.frame=f;f:SetSize(726,522);f:SetPoint("CENTER");f:SetMovable(true);f:EnableMouse(true);f:RegisterForDrag("LeftButton");f:SetClampedToScreen(true)
@@ -184,7 +322,7 @@ function U.open()
         local header=text(f,"GameFontNormalLarge","TSM Forever Companion",16,-13,420);header:SetTextColor(.32,.87,.64)
         U.status=text(f,"GameFontHighlightSmall","",16,-39,630)
         local close=CreateFrame("Button",nil,f,"UIPanelCloseButton");close:SetPoint("TOPRIGHT",f,"TOPRIGHT",-3,-3)
-        U.tabs={};for i,label in ipairs({"Inventory","Market","Settings"}) do
+        U.tabs={};for i,label in ipairs({"Inventory","Deals","Market","Settings","Deal Rules"}) do
             U.tabs[label]=button(f,label,16+(i-1)*130,-59,120,function() U.showPage(label) end)
         end
         if UISpecialFrames then table.insert(UISpecialFrames,"TSMCompanionMainFrame") end

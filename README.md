@@ -20,6 +20,8 @@ This is a community project and is not affiliated with or endorsed by TradeSkill
 | Net auction value | Accounts for the configurable auction-house commission. |
 | Item recommendations | Suggests AH, Disenchant, Vendor or Hold and explains why. |
 | Expiry-aware scoring | Discounts auction value after repeated unsuccessful listing rounds. |
+| Own AH sale prices | Uses the recent quantity-weighted median of actual sales to cap optimistic estimates, when sufficient receipts exist. |
+| Deal Finder | Analyzes existing AH search results for conservative AH resale, direct merchant profit and DE review estimates. |
 | 24-hour market context | Displays local observations, or verified provider-timestamped snapshots with the optional collector. |
 | Inventory analysis | Groups carried items by recommendation and estimates their aggregate value. |
 | In-game settings | Configure thresholds, risk adjustments, tooltip lines and the minimap button independently of TSM. |
@@ -60,8 +62,10 @@ python tools/install.py --game-folder "C:\Path\To\WoW\_forever_"
 
 - Run `/tsmfc` or click the minimap coin icon to open the interface.
 - **Inventory**: filter carried items by recommendation and refresh the scan.
+- **Deals**: capture already-loaded AH item/commodity search results and analyze qualifying purchases.
 - **Market**: inspect data source status, snapshot freshness and accounting availability.
-- **Settings**: control tooltip visibility, AH commission, alternative-sale margins, expiry weights, stale data and price-dip thresholds.
+- **Settings**: control tooltip visibility, AH commission, alternative-sale margins, expiry weights, stale data, price-dip thresholds and own sales history.
+- **Deal Rules**: set maximum cost, minimum profit and ROI, demand threshold, listing reserve, DE discount and commodity quantity limit.
 - Hover an ordinary item in your bags to see the Companion section in the tooltip.
 - Run `/tsmfc refresh` to refresh carried inventory and the saved ledger.
 
@@ -79,6 +83,34 @@ Realistic resale is the lowest available positive value from current minimum buy
 Default expiry weights are 100%, 90%, 75%, 55%, 35% and 20% for 0, 1, 2, 3, 4 and 5+ expiry rounds. Regional sale rates below 20% and 5% apply additional discounts. Expiries are grouped by a one-hour gap rather than counted as separate stack quantities, and a successful AH sale for the same item on the active realm resets the count. Cancelled auctions and vendor sales do not count as successful AH sales.
 
 The saved-ledger adapter may not see recent transactions until TSM serializes its accounting data. Missing or unknown history is shown as unavailable. The score is a configurable heuristic, not a statistical prediction of sale probability.
+
+### Own realized AH sales
+
+The tooltip shows the quantity-weighted median price of your own recorded AH sales, plus receipt count and sold units, for the configurable history window (default seven days, 1–30 days). TSM's saved price field is per item, not per stack. Vendor sales, records outside the window and different item variants are excluded.
+
+After at least three recorded AH sale transactions for the exact item, the median can **lower**, but never raise, the existing conservative resale estimate. Disable the cap in Settings if the market has changed. This does not change TSM's market value or operations. If expiry records are unavailable, valid sale-price records may still be used. No buyer or character names are retained by the Companion.
+
+### Deal Finder
+
+Open the Auction House and use `/tsmfc deals`:
+
+1. Click **Start capture** in the Deals tab.
+2. Run a normal AH item search, or your existing TSM Shopping, Sniper or Vendor search. The Companion passively observes the resulting item and commodity search events; it sends no AH request of its own.
+3. For a stable view, click **Pause capture**, then **Analyze**. You can also analyze while capturing, but new results invalidate the displayed analysis. Run further searches after resuming capture.
+4. Filter by **All**, **AH**, **Vendor** or **Disenchant**. Enable **Show Review estimates** to inspect less certain opportunities.
+5. Hover a row for the calculation reason, estimated proceeds and snapshot age. The listed purchase is only an estimate: recheck availability and the actual quote in the AH before deciding.
+
+The panel shows the proposed quantity, total purchase cost, estimated net profit and percent return on cost. It does not purchase, bid, select auctions, vendor or disenchant anything.
+
+| Route | Calculation and safeguards |
+| --- | --- |
+| Vendor | NPC merchant value for the proposed units minus the actual search-result buyout. No AH cut is charged on merchant proceeds. |
+| AH | Resale is capped by the conservative market estimate and the lowest remaining competing offer; deduct AH commission and an additional configurable listing reserve. A qualified candidate requires a complete result, recent timestamped provider pricing and sufficient regional sale rate. Missing evidence is Review or excluded. |
+| Disenchant | Estimate conservative materials using the trusted TSM destroy source, then subtract a configurable DE risk discount, AH commission and reserve. Always marked Review because disenchant eligibility, material yields and sale prices are uncertain. |
+
+Default deal rules: at least 1 silver net profit and 20% ROI; no more than 10 gold per proposed purchase; minimum 10% regional sale rate; 5% reserve after AH commission; 25% DE haircut; at most 20 commodity units. These are configurable screening thresholds, not guarantees. A commodity result is priced per unit, whereas an ordinary Forever item search result's quantity can count matching auctions: one ordinary buyout purchases one item. Own/unknown-ownership results are excluded, and remaining cheap quantity prevents an inflated flip estimate.
+
+Only the most recent bounded result sets are held in memory (up to 64 search keys, 80 rows per key). Results expire after two minutes or on closing the AH. Partial or truncated results cannot qualify as complete AH opportunities. This is not a full AH scan or a copy of TSM's search interface; browse summaries alone are not buyable listings. With no recent provider timestamp, vendor deals can still qualify, whereas AH/DE review estimates need the explicit review toggle.
 
 ### Disenchant price configuration
 
@@ -110,7 +142,7 @@ The local data addon's folder is separate from the manager-installed Companion. 
 
 ## Privacy and security
 
-- No account linking, telemetry, network calls, credentials, or remote data submission in the Companion or collector.
+- No account linking, telemetry, network calls, credentials, or remote data submission in the Companion or collector. Deal results are kept in memory only, not saved or exported.
 - TSM files and operations are read only. The addon may inspect the player's carried items, TSM price sources and saved sale/expiry ledger in memory; it does not transmit or copy transaction records to the repository.
 - Preferences and bounded local observations are saved in WoW's own `TradeSkillMaster_Companion.lua` SavedVariables file.
 - The collector writes only its local cache in `WTF/TradeSkillMaster_Companion_MarketCache.json` and `Interface/AddOns/TradeSkillMaster_Companion_Data/`. Snapshot data contains realm/faction, timestamps, item keys and prices, not personal transactions.
@@ -126,7 +158,7 @@ Remove TSM Forever Companion in your addon manager or remove its own addon direc
 - Existing TSM Auctioning, Shopping, Sniper and Vendoring operations are unchanged. The Companion is not a custom TSM price source or automatic purchasing/posting tool.
 - Inventory scanning currently covers carried bags, not banks, mail or auctions.
 - Market and accounting adapters may need updates when TSM changes its formats. The core independence reduces update conflicts, but it does not guarantee permanent compatibility.
-- Planned: in-game compatibility validation, improved personal sale data analysis, and dedicated conservative deal-evaluation views.
+- Planned: in-game compatibility validation of search events and UI, purchase-to-sale analytics, and more detailed deal-history and demand analysis.
 
 ## Development
 

@@ -1,7 +1,7 @@
 local C={}
 local root="TradeSkillMaster_Companion/"
 local function load(name) return assert(loadfile(root..name..".lua"))("TradeSkillMaster_Companion",C) end
-for _,name in ipairs({"Core","MarketFeed","TSMBridge","Ledger","Market","Recommendation","Inventory"}) do load(name) end
+for _,name in ipairs({"Core","MarketFeed","TSMBridge","Ledger","Market","Recommendation","Deals","Inventory"}) do load(name) end
 for _,name in ipairs({"UI","Tooltip","Events"}) do assert(loadfile(root..name..".lua")) end
 local now=1800000000
 GetServerTime=function() return now end
@@ -95,4 +95,166 @@ eq(C.feed.realms["Normal-Horde"][1].prices["i:1"],123,"optional data addon feed"
 _G.TSMCompanionLocalMarketFeed={schema=2,realms={}}
 load("MarketFeed")
 eq(next(C.feed.realms),nil,"incompatible local feed ignored")
+-- Personal transaction data: sold prices are per unit and never raise resale.
+TradeSkillMasterDB[prefix.."csvSales"]=csv("itemString,stackSize,quantity,price,otherPlayer,player,time,source",{
+    "i:1,20,20,600,Buyer,Player,"..(now-900)..",Auction",
+    "i:1,1,1,800,Buyer,Player,"..(now-1800)..",Auction",
+    "i:1,1,1,1000,Buyer,Player,"..(now-3600)..",Auction",
+    "i:1,1,1,10,Merchant,Player,"..(now-100)..",Vendor",
+    "i:1,1,1,1,Buyer,Player,"..(now-8*86400)..",Auction",
+    "i:1:2,1,1,1,Buyer,Player,"..(now-100)..",Auction",
+    "i:2,1,1,500,Buyer,Player,"..(now-100)..",Auction"})
+TradeSkillMasterDB[prefix.."csvExpired"]=nil
+eq(C.ledger.refresh(),false,"expiry can be missing while sale data is available")
+local stats=C.ledger.saleStats("i:1",7)
+eq(stats.median,600,"quantity weighted sold price, not stack total")
+eq(stats.transactions,3,"exclude merchant, old and other variant sales")
+eq(stats.quantity,22,"count sold units")
+eq(stats.usable,true,"three transactions required")
+eq(C.ledger.saleStats("i:2",7).usable,false,"single sale insufficient")
+eq(C.ledger.saleStats("i:404",7),nil,"no invented sale prices")
+prices.dbminbuyout=1200
+m=C.market.get("i:1")
+eq(m.resale,600,"actual sale prices cap resale")
+eq(m.personalApplied,true,"cap labeled")
+s.usePersonalSales=false
+eq(C.market.get("i:1").resale,1200,"optional actual sales cap")
+s.usePersonalSales=true
+prices.dbminbuyout=500
+eq(C.market.get("i:1").resale,500,"actual sales never inflate buyout")
+-- Deal rules are isolated from existing inventory recommendation rules.
+local D=C.deals
+local offer={cost=1000,qty=1,item="i:1",link="i:1",name="Sample",owned=false,ownerKnown=true,stamp=now}
+local info={quality=2,bound=false,vendor=1500,deGear=true}
+local price={resale=5000,verified=true,rate=.5}
+local function route(rows,id)
+    for _,r in ipairs(rows) do if r.route==id then return r end end
+end
+local found=D.evaluate(offer,info,price,4000,true,s,5000)
+eq(route(found,"Vendor").profit,500,"vendor immediate net")
+eq(route(found,"Vendor").review,false,"vendor doesn't require provider timestamp")
+eq(route(found,"AH").profit,2610,"AH commission and reserve with competitor cap")
+eq(route(found,"AH").review,false,"complete verified market")
+eq(route(found,"Disenchant").review,true,"DE estimate always review")
+eq(route(D.evaluate(offer,info,price,1000,true,s), "AH"),nil,"same or cheaper competitor rejects manufactured profit")
+price.verified=false
+eq(route(D.evaluate(offer,info,price,4000,true,s),"AH").review,true,"unverified market review")
+price.verified=true
+eq(route(D.evaluate(offer,info,price,4000,false,s),"AH").review,true,"partial result review")
+eq(route(D.evaluate(offer,info,price,nil,true,s),"AH"),nil,"no competing offer means no flip")
+price.rate=.01
+eq(route(D.evaluate(offer,info,price,4000,true,s),"AH"),nil,"sale rate floor")
+price.rate=.5
+offer.owned=true
+eq(#D.evaluate(offer,info,price,4000,true,s,5000),0,"own auctions skipped")
+offer.owned=false;offer.ownerKnown=false
+eq(#D.evaluate(offer,info,price,4000,true,s,5000),0,"unknown ownership skipped")
+offer.ownerKnown=true;s.dealMaxBuyout=500
+eq(#D.evaluate(offer,info,price,4000,true,s,5000),0,"purchase limit")
+s.dealMaxBuyout=C.defaults.dealMaxBuyout
+-- Mock the actual Forever APIs. An ordinary item result has the number of
+-- identical auctions, unlike a commodity result with available units.
+local itemRows={
+    {itemLink="i:1",buyoutAmount=1000,quantity=2,containsAccountItem=false},
+    {itemLink="i:1",buyoutAmount=4000,quantity=1,containsAccountItem=false}
+}
+local commodityRows={
+    {unitPrice=50,quantity=100,numOwnerItems=0},
+    {unitPrice=400,quantity=100,numOwnerItems=0}
+}
+C_AuctionHouse={
+    GetItemSearchResultInfo=function(_,i)return itemRows[i]end,
+    GetNumItemSearchResults=function()return #itemRows end,
+    HasFullItemSearchResults=function()return true end,
+    GetCommoditySearchResultInfo=function(_,i)return commodityRows[i]end,
+    GetNumCommoditySearchResults=function()return #commodityRows end,
+    HasFullCommoditySearchResults=function()return true end
+}
+local beforeItemInfo,beforeGet,beforeDestroy=C.bridge.itemInfo,C.market.get,C.bridge.destroyTrusted
+C.bridge.itemInfo=function()return {name="Test item",quality=2,bound=false,vendor=2000,deGear=false}end
+C.market.get=function()return {resale=5000,verified=true,rate=.5}end
+C.bridge.destroyTrusted=function()return false end
+eq(D.setActive(true),false,"closed auction house")
+D.onOpen()
+eq(D.capture("Item",{itemID=1,itemLevel=0}),false,"explicit opt-in")
+eq(D.setActive(true),true,"capture enabled with AH open")
+eq(D.capture("Item",{itemID=1,itemLevel=0}),true,"capture via item result API")
+found=D.analyze()
+eq(route(found,"Vendor").cost,1000,"item buyout pays for one auction not aggregated count")
+eq(route(found,"Vendor").qty,1,"ordinary item quantity one")
+eq(route(found,"AH"),nil,"additional matching auction prevents price inflation")
+itemRows[1].quantity=1
+D.capture("Item",{itemID=1,itemLevel=0})
+eq(route(D.analyze(),"AH").profit,2610,"next competitor sets cap")
+D.clear()
+D.capture("Commodity",123)
+found=D.analyze()
+eq(route(found,"Vendor").qty,20,"commodity purchase quantity capped")
+eq(route(found,"Vendor").cost,1000,"commodity unit price multiplied by qty")
+eq(route(found,"AH"),nil,"unbought stock at same tier prevents flip")
+commodityRows[1].numOwnerItems=1
+D.capture("Commodity",123)
+eq(#D.analyze(),0,"cannot bypass own price tier")
+commodityRows[1].numOwnerItems=0
+D.capture("Commodity",123)
+now=now+D.ttl+1
+eq(#D.analyze(),0,"stale capture expires")
+D.onClose()
+eq(D.active,false,"capture stops when AH closes")
+eq(next(D.snapshots),nil,"data not kept after closure")
+C.bridge.itemInfo,C.market.get,C.bridge.destroyTrusted=beforeItemInfo,beforeGet,beforeDestroy
+-- Lightweight UI smoke with synthetic frames. This is not a real client test.
+unpack=unpack or table.unpack
+local widgets={}
+local newWidget
+local methods={}
+function methods:SetScript(event,fn) self.scripts[event]=fn end
+function methods:SetText(v) self.label=v end
+function methods:GetText() return self.label or "" end
+function methods:SetChecked(v) self.checked=v end
+function methods:GetChecked() return self.checked end
+function methods:Show() self.shown=true end
+function methods:Hide() self.shown=false end
+function methods:IsShown() return self.shown end
+function methods:CreateFontString() return newWidget() end
+function methods:CreateTexture() return newWidget() end
+function methods:Enable() self.disabled=false end
+function methods:Disable() self.disabled=true end
+newWidget=function()
+    local frame=setmetatable({scripts={},shown=true},{__index=function(_,k)
+        return methods[k] or function() end
+    end})
+    widgets[#widgets+1]=frame
+    return frame
+end
+CreateFrame=function()return newWidget()end
+UIParent=newWidget()
+UISpecialFrames={}
+load("UI")
+for _,page in ipairs({"Inventory","Deals","Market","Settings","Deal Rules"}) do
+    C.ui.open(page);eq(C.ui.page,page,"open GUI tab")
+    eq(C.ui.pages[page]:IsShown(),true,"tab frame visible")
+end
+C.ui.open("Deals")
+D.onOpen()
+D.snapshots["synthetic"]={time=now,serial=D.generation,rows={},full=true}
+D.rows={{route="Vendor",link="i:1",name="Sample",qty=1,cost=100,value=200,
+    profit=100,roi=100,review=false,reason="Synthetic",stamp=now}}
+D.analyzedGeneration=D.generation
+C.ui.refreshDeals()
+local foundRow=false
+for _,w in ipairs(widgets) do
+    if type(rawget(w,"result"))=="table" and w.result.name=="Sample" then foundRow=true end
+end
+eq(foundRow,true,"render non-empty deal row")
+C.ui.open("Deal Rules")
+local save
+for _,w in ipairs(widgets) do if rawget(w,"label")=="Save rules" then save=w end end
+eq(type(save.scripts.OnClick),"function","deal rules save control")
+local generation=D.generation
+save.scripts.OnClick()
+eq(D.generation,generation+1,"settings invalidate evaluated deals")
+D.onClose()
+C.ui.open("Deals");C.ui.refreshDeals()
+eq(C.ui.pages.Deals:IsShown(),true,"empty results after closing auction house")
 print("Passed "..tests.." Lua assertions; all addon modules parse.")

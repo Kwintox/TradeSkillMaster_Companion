@@ -78,14 +78,15 @@ function M.provider(item)
     local day,n=median(samples,now)
     return price,latest,day,n
 end
-function M.get(item)
+function M.get(item,skipObservation)
     local b=C.bridge
     local buy=b.price("dbminbuyout",item)
     local recent=b.price("dbrecent",item)
     local market=b.price("dbmarket",item)
     local region=b.price("dbregionsaleavg",item)
     local count=b.price("dbnumauctions",item)
-    local observed,obsCount=M.observe(item,buy,recent,count)
+    local observed,obsCount=nil,0
+    if not skipObservation then observed,obsCount=M.observe(item,buy,recent,count) end
     local provider,stamp,day,n=M.provider(item)
     local fresh=stamp and C.now()-stamp<=C.db.settings.maxPriceAgeHours*3600 and C.validPrice(provider) or false
     local resale
@@ -94,10 +95,16 @@ function M.get(item)
     elseif C.validPrice(buy) then
         resale=minValid(buy,recent,market,region)
     end
+    local personal=C.ledger and C.ledger.saleStats(item,C.db.settings.personalSaleDays)
+    local personalApplied=false
+    if resale and C.db.settings.usePersonalSales and personal and personal.usable and personal.median<resale then
+        resale=personal.median;personalApplied=true
+    end
     local net=resale and math.floor(resale*(1-C.db.settings.ahCut/100)) or nil
     return { minbuyout=fresh and provider or buy or provider,recent=recent,resale=resale,net=net,
         day=day or observed,samples=day and n or (observed and obsCount or math.max(n or 0,obsCount or 0)),
         verifiedDay=day~=nil, verified=fresh==true, stamp=stamp,
         providerNet=fresh and math.floor(provider*(1-C.db.settings.ahCut/100)) or nil,
-        source=fresh and "Provider snapshot" or "TSM observation (age unknown)", rate=b.regionRate(item) }
+        source=fresh and "Provider snapshot" or "TSM observation (age unknown)", rate=b.regionRate(item),
+        personal=personal,personalApplied=personalApplied }
 end

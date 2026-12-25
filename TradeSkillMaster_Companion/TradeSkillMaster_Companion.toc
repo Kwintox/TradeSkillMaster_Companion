@@ -2,7 +2,7 @@
 ## Title: TSM Forever Companion
 ## Notes: Independent market insights, item recommendations and inventory overview.
 ## Author: Kwintox
-## Version: 0.1.1-alpha
+## Version: 0.2.0-alpha
 ## SavedVariables: TSMCompanionDB
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper, TradeSkillMaster_Companion_Data
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
@@ -13,6 +13,7 @@ TSMBridge.lua
 Ledger.lua
 Market.lua
 Recommendation.lua
+Deals.lua
 Inventory.lua
 UI.lua
 Tooltip.lua

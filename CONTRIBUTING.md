@@ -18,7 +18,7 @@ python -m unittest discover -s tests -v
 python tools/package.py
 ```
 
-For changes affecting UI or TSM integration, test the addon in the actual game client. Verify `/tsmfc`, all three tabs, settings persistence, a tooltip on materials and gear, and saved ledger/price-source status.
+For changes affecting UI or TSM integration, test the addon in the actual game client. Verify `/tsmfc`, all tabs, settings persistence, a tooltip on materials and gear, saved ledger/price-source status, and passive item/commodity capture while at the Auction House. Never introduce a purchase, bid, post or query side effect.
 
 For a new release, update `## Version` in the TOC, update the fallback version in Core.lua and add a changelog entry. The release workflow only publishes after tests pass on `main`; it will not overwrite an existing versioned release.
 

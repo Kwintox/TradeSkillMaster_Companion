@@ -1,12 +1,16 @@
 local name, C = ...
 C.name = name
-C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.1.1-alpha"
+C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.2.0-alpha"
 C.defaults = {
     enabled = true, tooltip = true, showMarket = true, showRecommendation = true,
     showVendor = true, showDE = true, minimap = true, ahCut = 5,
     expiryDays = 30, holdDip = 30, minDEMargin = 10, minAHMargin = 10,
     minExtraCopper = 100, maxPriceAgeHours = 12, allowUnverifiedLiquidation = false,
     expiryWeights = {100, 90, 75, 55, 35, 20},
+    usePersonalSales = true, personalSaleDays = 7,
+    dealMinProfit = 100, dealMinROI = 20, dealMaxBuyout = 100000,
+    dealMinSaleRate = 10, dealReserve = 5, dealDEHaircut = 25,
+    dealMaxCommodityQty = 20, dealShowReview = false,
 }
 C.actions = {"AH", "Disenchant", "Vendor", "Hold"}
 C.colors = { AH = {0.32,0.87,0.64}, Disenchant = {0.73,0.55,0.95},
@@ -62,9 +66,13 @@ end
 function C.sanitizeSettings()
     local s=C.db.settings
     for k,r in pairs({ahCut={0,25},expiryDays={1,180},holdDip={5,90},minDEMargin={0,100},minAHMargin={0,100},
-        minExtraCopper={0,10000},maxPriceAgeHours={1,24}}) do
+        minExtraCopper={0,10000},maxPriceAgeHours={1,24},
+        personalSaleDays={1,30},dealMinProfit={0,100000000},dealMinROI={0,10000},
+        dealMaxBuyout={0,1000000000},dealMinSaleRate={0,100},dealReserve={0,50},
+        dealDEHaircut={0,90},dealMaxCommodityQty={1,1000}}) do
         s[k]=C.clamp(s[k],r[1],r[2],C.defaults[k])
     end
+    s.dealMaxCommodityQty=math.floor(s.dealMaxCommodityQty);s.personalSaleDays=math.floor(s.personalSaleDays)
     for i=1,6 do s.expiryWeights[i]=C.clamp(s.expiryWeights[i],0,100,C.defaults.expiryWeights[i]) end
 end
 function C.resetSettings()

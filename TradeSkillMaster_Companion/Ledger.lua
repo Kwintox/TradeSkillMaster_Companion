@@ -1,5 +1,5 @@
 local _,C=...
-local L={status="Not loaded",sales={},expires={}}; C.ledger=L
+local L={status="Not loaded",sales={},expires={},saleRecords={},statsCache={}}; C.ledger=L
 -- Parse the specific read-only TSM accounting export fields. Never count stack
 -- quantities or cancelled actions as distinct listing rounds.
 local function csv(line)
@@ -32,33 +32,54 @@ local function parse(text,needed,consume)
             local row=csv(line)
             if row then
                 local item=row[columns.itemString];local ts=tonumber(row[columns.time])
-                if item and ts and ts>0 then consume(item,ts,columns.source and row[columns.source]) else valid=false end
+                if item and ts and ts>0 then consume(item,ts,columns.source and row[columns.source],row,columns) else valid=false end
             else valid=false end
         end
     end
-    return not first and valid
+    return not first and valid,columns
 end
 function L.refresh()
-    local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.updated=nil
+    local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.saleRecords={};L.statsCache={};L.updated=nil;L.salesReady=false;L.expiryReady=false;L.priceReady=false
     if not realm or type(db)~="table" then L.status="TSM ledger unavailable";return false end
     local prefix="r@"..realm.."@internalData@"
-    local now=C.now();local cutoff=now-180*86400
-    local saleOK=parse(db[prefix.."csvSales"],{"itemString","time","source"},function(item,ts,source)
-        if source=="Auction" and ts>=cutoff and ts<=now then L.sales[item]=math.max(L.sales[item] or 0,ts) end
+    local now=C.now();local cutoff=now-180*86400;local recent=now-30*86400
+    local priceOK=true
+    local saleOK,saleColumns=parse(db[prefix.."csvSales"],{"itemString","time","source"},function(item,ts,source,row,columns)
+        if source=="Auction" and ts>=cutoff and ts<=now then
+            L.sales[item]=math.max(L.sales[item] or 0,ts)
+            if ts>=recent then
+                local qty=columns.quantity and tonumber(row[columns.quantity])
+                local unit=columns.price and tonumber(row[columns.price])
+                -- The TSM CSV stores copper per unit, not the value of the stack.
+                if type(qty)=="number" and qty>=1 and qty<=1000000 and qty==math.floor(qty)
+                    and C.validPrice(unit) and unit<=1000000000000 then
+                    local records=L.saleRecords[item] or {}
+                    records[#records+1]={time=ts,qty=qty,price=unit}
+                    L.saleRecords[item]=records
+                else priceOK=false end
+            end
+        end
     end)
     local expireOK=parse(db[prefix.."csvExpired"],{"itemString","time"},function(item,ts)
         if ts>=cutoff and ts<=now then
             local list=L.expires[item] or {};list[#list+1]=ts;L.expires[item]=list
         end
     end)
-    if not saleOK or not expireOK then
-        L.sales={};L.expires={};L.status="Ledger schema unavailable";return false
-    end
+    L.salesReady=saleOK
+    L.expiryReady=expireOK
+    L.priceReady=saleOK and priceOK and saleColumns and saleColumns.quantity~=nil and saleColumns.price~=nil or false
+    if not saleOK then L.sales={};L.saleRecords={} end
+    if not L.priceReady then L.saleRecords={} end
+    if not expireOK then L.expires={} end
     for _,list in pairs(L.expires) do table.sort(list) end
-    L.status="Last saved TSM ledger";L.updated=now;return true
+    if saleOK and expireOK then
+        L.status="Last saved TSM ledger";L.updated=now;return true
+    end
+    L.status=saleOK and "Sales available; expiry ledger unavailable" or "Ledger schema unavailable"
+    return false
 end
 function L.rounds(item,days)
-    if not L.updated then return nil end
+    if not L.salesReady or not L.expiryReady then return nil end
     local cutoff=math.max(C.now()-days*86400,L.sales[item] or 0)
     local rounds,previous=0,nil
     for _,ts in ipairs(L.expires[item] or {}) do
@@ -68,4 +89,38 @@ function L.rounds(item,days)
         end
     end
     return rounds
+end
+
+-- Quantity-weighted median of actual sales on the active realm; only prices and
+-- counts are kept in memory. Buyer and character names are never retained.
+function L.saleStats(item,days)
+    if not L.priceReady or not L.saleRecords[item] then return nil end
+    days=math.max(1,math.min(30,math.floor(tonumber(days) or 7)))
+    local cacheKey=item..":"..days
+    local cached=L.statsCache[cacheKey]
+    local now=C.now()
+    if cached and cached.hour==math.floor(now/3600) then return cached.value end
+    local list,total,amount,last={},0,0,nil
+    local cutoff=now-days*86400
+    for _,r in ipairs(L.saleRecords[item] or {}) do
+        if r.time>cutoff and r.time<=now then
+            list[#list+1]=r;total=total+r.qty;amount=amount+r.qty*r.price
+            last=math.max(last or r.time,r.time)
+        end
+    end
+    local value
+    if total>0 then
+        table.sort(list,function(a,b)return a.price<b.price end)
+        local lower,upper=math.floor((total+1)/2),math.floor((total+2)/2)
+        local running,a,b=0,nil,nil
+        for _,r in ipairs(list) do
+            running=running+r.qty
+            if not a and running>=lower then a=r.price end
+            if running>=upper then b=r.price;break end
+        end
+        value={median=math.floor((a+b)/2),average=math.floor(amount/total),quantity=total,
+            transactions=#list,last=last,days=days,usable=#list>=3}
+    end
+    L.statsCache[cacheKey]={hour=math.floor(now/3600),value=value}
+    return value
 end

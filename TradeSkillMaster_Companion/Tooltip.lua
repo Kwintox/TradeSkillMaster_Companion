@@ -28,6 +28,12 @@ function C.installTooltip()
             money("Realistic resale",p.resale);money("Net after AH cut",p.net)
             money(p.verifiedDay and "24h observed median" or "24h local observations",p.day)
             if p.samples and p.samples>0 then tip:AddDoubleLine("24h samples",tostring(p.samples),.72,.77,.83,1,1,1) end
+            if p.personal then
+                money("Own AH sales median ("..p.personal.days.."d)",p.personal.median)
+                tip:AddDoubleLine("Own sales / units",p.personal.transactions.." / "..p.personal.quantity,.72,.77,.83,1,1,1)
+                if p.personalApplied then tip:AddLine("Resale capped by actual sales",.32,.87,.64)
+                elseif not p.personal.usable then tip:AddLine("Too few sales to cap resale",.65,.68,.73) end
+            end
             if not p.verified then tip:AddLine("Provider price age unverified",.98,.72,.31) end
         end
         if s.showVendor then money("Merchant value",r.vendor) end
