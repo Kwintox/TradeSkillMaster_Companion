@@ -65,6 +65,7 @@ function C.loadDB()
 end
 function C.sanitizeSettings()
     local s=C.db.settings
+    if s.sellingProfile~="Custom" and not C.sellingProfiles[s.sellingProfile] then s.sellingProfile="Custom" end
     for k,r in pairs({ahCut={0,25},expiryDays={1,180},holdDip={5,90},minDEMargin={0,100},minAHMargin={0,100},
         minExtraCopper={0,10000},maxPriceAgeHours={1,24},
         personalSaleDays={1,30},dealMinProfit={0,100000000},dealMinROI={0,10000},
