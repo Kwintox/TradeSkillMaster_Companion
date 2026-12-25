@@ -61,6 +61,22 @@ function M.observe(item,buyout,recent,count)
     r.lastSeen=now
     return median(r.samples,now)
 end
+function M.trend(samples,now)
+    local list={}
+    for _,s in pairs(samples or {}) do
+        if type(s)=="table" and type(s.time)=="number" and s.time<=now and s.time>now-WINDOW and C.validPrice(s.price) then
+            list[#list+1]=s
+        end
+    end
+    table.sort(list,function(a,b)return a.time<b.time end)
+    local n=#list
+    if n<3 or list[n].time-list[1].time<7200 or now-list[n].time>21600 then return nil end
+    local low,high=list[1].price,list[1].price
+    for _,s in ipairs(list) do low=math.min(low,s.price);high=math.max(high,s.price) end
+    local mid=median(list,now)
+    return {change=(list[n].price/list[1].price-1)*100,spread=(high-low)/mid*100,
+        low=low,high=high,samples=n,dip=(1-list[n].price/mid)*100}
+end
 function M.provider(item)
     local _,key=C.realm();local now=C.now()
     local realms=C.feed and C.feed.schema==1 and C.feed.realms
@@ -76,7 +92,7 @@ function M.provider(item)
         end
     end
     local day,n=median(samples,now)
-    return price,latest,day,n
+    return price,latest,day,n,M.trend(samples,now)
 end
 function M.get(item,skipObservation)
     local b=C.bridge
@@ -87,7 +103,7 @@ function M.get(item,skipObservation)
     local count=b.price("dbnumauctions",item)
     local observed,obsCount=nil,0
     if not skipObservation then observed,obsCount=M.observe(item,buy,recent,count) end
-    local provider,stamp,day,n=M.provider(item)
+    local provider,stamp,day,n,trend=M.provider(item)
     local fresh=stamp and C.now()-stamp<=C.db.settings.maxPriceAgeHours*3600 and C.validPrice(provider) or false
     local resale
     if fresh then
@@ -106,5 +122,5 @@ function M.get(item,skipObservation)
         verifiedDay=day~=nil, verified=fresh==true, stamp=stamp,
         providerNet=fresh and math.floor(provider*(1-C.db.settings.ahCut/100)) or nil,
         source=fresh and "Provider snapshot" or "TSM observation (age unknown)", rate=b.regionRate(item),
-        personal=personal,personalApplied=personalApplied }
+        trend=trend,auctionCount=count,personal=personal,personalApplied=personalApplied }
 end
