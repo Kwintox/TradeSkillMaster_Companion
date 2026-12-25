@@ -186,6 +186,12 @@ function D.analyze()
                 local offer={item=item,link=best.link,name=info.name or best.link,cost=best.unit*qty,qty=qty,
                     owned=best.owned,ownerKnown=best.ownerKnown,stamp=g.time}
                 for _,result in ipairs(D.evaluate(offer,info,price,competition,g.full,s,deGross)) do
+                    result.evidence=result.route=="Vendor" and "High" or result.review and "Low" or "Medium"
+                    result.competition=competition
+                    result.offerCount=#offers
+                    result.trend=price.trend
+                    result.rate=price.rate
+                    result.personal=C.ledger.saleStats(item,s.personalSaleDays)
                     D.rows[#D.rows+1]=result
                 end
             end
