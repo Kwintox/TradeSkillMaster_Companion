@@ -25,7 +25,10 @@ TradeSkillMaster_Companion_MarketCache.json
 AppData.lua
 TradeSkillMaster.lua
 TradeSkillMaster.lua.bak
+TradeSkillMaster_Companion.lua
+TradeSkillMaster_AppHelper.lua
 TSMCompanionDB.lua
+TSMForeverMarketHistoryDB.lua
 *.lua.bak
 *.bak
 *.log
