@@ -65,7 +65,7 @@ function B.itemInfo(link, actualBound)
         local ok2,v=pcall(C_SpellBook.IsSpellInSpellBook,13262,Enum.SpellBookSpellBank.Player,false)
         known=ok2 and v==true
     end
-    return {name=n,quality=quality,bound=bound,vendor=vendor,stack=stack,deGear=deGear==true,deLocal=known}
+    return {name=n,quality=quality,bound=bound,vendor=vendor,stack=stack,deGear=deGear==true, dataComplete=type(classId)=="number" and type(quality)=="number",deLocal=known,questOnly=bindType==4 or classId==12}
 end
 function B.binding(data)
     if not data or not data.guid or not C_Item or type(C_Item.GetItemLocation)~="function" then return nil end
