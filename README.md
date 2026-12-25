@@ -1,95 +1,145 @@
 # TSM Forever Companion
 
-Independent, read-only companion addon for TradeSkillMaster, initially targeting World of Warcraft Forever (Interface 16001). Alpha 0.1.0 is designed for TSM 4.15.15; the public API and local data formats were inspected against supplied 4.15.12 source. Actual 4.15.15 in-game testing is still required.
+**Make better decisions about what to sell, disenchant, vendor or hold in World of Warcraft Forever.**
 
-## Why this addon exists
+[![Releases](https://img.shields.io/github/v/release/Kwintox/TradeSkillMaster_Companion?include_prereleases&label=release)](https://github.com/Kwintox/TradeSkillMaster_Companion/releases)
+[![Companion checks](https://github.com/Kwintox/TradeSkillMaster_Companion/actions/workflows/ci.yml/badge.svg)](https://github.com/Kwintox/TradeSkillMaster_Companion/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-For a player selling primarily farmed loot, skinning, herbs and BoE items, a high historical market value is not a realistic promise of a sale. The Companion shows conservative per-unit resale and net values alongside a recommended next action: AH, Disenchant, Vendor or Hold. It does not replace TSM's market database or automate transactions.
+TSM Forever Companion is an independent, read-only addon for players who use TradeSkillMaster (TSM). It supplements TSM's historical market prices with conservative resale estimates, local market observations, and practical recommendations for selling farmed materials and loot. Instead of assuming that a 14-day market value reflects what an item will sell for today, the Companion prioritizes evidence from lower, more realistic prices.
+
+**Status:** early alpha. Designed for WoW Forever (1.60.1, interface `16001`) and TSM 4.15.15. API and data adapters were checked against TSM 4.15.12 source, but this version still needs in-game compatibility testing. No Retail or other Classic variants are advertised as supported.
+
+This is a community project and is not affiliated with or endorsed by TradeSkillMaster or Blizzard Entertainment. The project does not distribute or modify TSM source code.
 
 ## Features
 
-- Independent item tooltip under TSM's existing tooltip, with realistic resale, net AH revenue, optional 24-hour median, merchant value, estimated net disenchant value and recommendation.
-- Carried inventory overview, filtered by recommendation, with quantities and estimated totals.
-- Separate GUI: `/tsmfc`, minimap coin button or WoW's AddOns settings launcher.
-- Configurable commission, AH and DE alternative margins, low-price dip threshold, maximum data age, expiry window, expiry weights and tooltip visibility.
-- Own `TSMCompanionDB` saved variables. TSM's files and existing operations are never modified.
-- Optional offline market collector using timestamps from the locally installed TSM AppHelper. No external API or network request.
+| Feature | What it does |
+| --- | --- |
+| Realistic resale price | Caps optimistic market prices using lower, currently available auction and sale price estimates. |
+| Net auction value | Accounts for the configurable auction-house commission. |
+| Item recommendations | Suggests AH, Disenchant, Vendor or Hold and explains why. |
+| Expiry-aware scoring | Discounts auction value after repeated unsuccessful listing rounds. |
+| 24-hour market context | Displays local observations, or verified provider-timestamped snapshots with the optional collector. |
+| Inventory analysis | Groups carried items by recommendation and estimates their aggregate value. |
+| In-game settings | Configure thresholds, risk adjustments, tooltip lines and the minimap button independently of TSM. |
 
 ## Installation
 
-1. Close WoW. If the earlier V5.2/V5.3 **core** patch was installed, reinstall a clean copy of your currently installed TSM version with your addon manager. Preserve the `WTF` directory and the TSM SavedVariables: your operations and custom price sources are not part of the core patch. Do not copy older patched TSM source over the current version.
-2. Clone or download this repository. Open PowerShell in its root. With Python 3 installed:
+### Recommended: WowUp
 
-   ```powershell
-   python tools/install.py --game-folder "G:\World of Warcraft\_forever_"
+Requirements: World of Warcraft Forever, TradeSkillMaster, and an addon manager that supports GitHub releases for Forever.
+
+1. In WowUp, select your **WoW Forever** installation.
+2. Open **Get Addons > Install from URL** and paste:
+
+   ```text
+   https://github.com/Kwintox/TradeSkillMaster_Companion
    ```
 
-   Alternatively, copy just the directory `TradeSkillMaster_Companion` into `Interface\AddOns`. The addon's TOC must be directly inside that directory, not nested another level.
-3. Start WoW; enable both TSM and TSM Forever Companion at character selection. In game, enter `/tsmfc`. Inspect the **Market** page for API, ledger and data status, and hover an item in your bags.
+3. Install TSM Forever Companion. This project publishes alpha builds as prereleases; use WowUp's **Alpha** addon channel when available. If the manager does not offer a prerelease on first installation, use the manual release ZIP below for that build.
+4. Enable TSM Forever Companion in the game's AddOns list and enter `/tsmfc`.
 
-To uninstall, remove only `Interface\AddOns\TradeSkillMaster_Companion`. To also remove its preferences, close WoW and remove its own SavedVariables file. TSM is unaffected.
+GitHub releases use a ZIP ending in `-forever.zip`, with the addon folder at the archive root and the Forever-specific interface version in its TOC. Future releases can be managed using the repository URL rather than a fixed ZIP URL. See [WowUp's GitHub install guidance](https://wowup.io/guide/get-addons/overview).
 
-## Timestamped 24-hour data
+### Manual installation
 
-The WoW addon sandbox cannot independently refresh TSM desktop pricing or reliably retrieve a provider download timestamp through the supported price API. Without the collector, the Companion records distinct changes in price fingerprints for items it observes in bags or tooltips. These are local observations, **not verified provider snapshots**. It will not count unchanged prices again after reload. Local observations are useful context but never trigger a verified price-dip or an unverified liquidation by default.
+1. Download the `TradeSkillMaster_Companion-v<version>-forever.zip` asset from [Releases](https://github.com/Kwintox/TradeSkillMaster_Companion/releases), not GitHub's automatically generated source archive.
+2. Close WoW. Extract the archive into your Forever installation's `Interface/AddOns` directory. The resulting path must be `Interface/AddOns/TradeSkillMaster_Companion/TradeSkillMaster_Companion.toc`.
+3. Start WoW and enable the addon.
 
-For genuine timestamped 24-hour history, run this optional collector outside WoW while the TSM AppHelper has pricing data:
+If you previously installed any custom patches to TSM itself, reinstall a clean copy of your current TSM version first; keep your SavedVariables and operations. The Companion does not remove or migrate those patches automatically.
+
+Developers may also clone the repository and use the explicit game path:
 
 ```powershell
-python tools/collect_market.py --game-folder "G:\World of Warcraft\_forever_" --watch
+python tools/install.py --game-folder "C:\Path\To\WoW\_forever_"
 ```
 
-It checks the file every five minutes and uses the actual AppHelper `downloadTime`, not the computer observation time. There is at most one snapshot per hour per realm/faction. The cache keeps only the last 24 hours, then generates the Companion's own `MarketFeed.lua`. Run `/reload` in WoW to load updated prices. Stop the collector with Ctrl+C. Without new AppHelper downloads, the data does not become fresh simply because the script is running.
+## In-game usage
 
-A median is displayed only with at least three valid price observations, at least two hours of coverage and the newest observation no more than six hours old. Items absent from the source aren't assigned invented prices. Variants not present under the exact TSM key may lack verified history.
+- Run `/tsmfc` or click the minimap coin icon to open the interface.
+- **Inventory**: filter carried items by recommendation and refresh the scan.
+- **Market**: inspect data source status, snapshot freshness and accounting availability.
+- **Settings**: control tooltip visibility, AH commission, alternative-sale margins, expiry weights, stale data and price-dip thresholds.
+- Hover an ordinary item in your bags to see the Companion section in the tooltip.
+- Run `/tsmfc refresh` to refresh carried inventory and the saved ledger.
 
-The collector writes only `WTF/TradeSkillMaster_Companion_MarketCache.json` and the Companion's `MarketFeed.lua`. Neither contains personal AH transactions. Do not commit generated feeds or local cache to the repo.
+### Understanding recommendations
 
-## How decisions work
+| Recommendation | Meaning |
+| --- | --- |
+| **AH** | Estimated risk-adjusted auction proceeds exceed the reliable alternatives by the configured margin. |
+| **Disenchant** | Conservatively estimated net materials are worth more than the vendor alternative and discounted AH estimate. |
+| **Vendor** | Immediate merchant value is the most attractive reliable option. |
+| **Hold** | Pricing is incomplete, stale, inconsistent, potentially depressed, or another action is uncertain. |
 
-- **Realistic resale** is the lowest available positive value of the current minimum buyout, the provider minimum (when timestamped and recent), TSM recent price, TSM market price and regional average sale price. It requires a current minimum-buyout estimate. Net resale deducts the configured AH commission. It is an estimate, not guaranteed profit; listing fees and future sale timing are not known.
-- **AH** when risk-adjusted net sale value exceeds merchant/DE alternatives by the configured margin. A known TSM minimum-price conflict is surfaced as Hold; this is not a replacement for TSM's posting scan.
-- **Disenchant** only for eligible-looking uncommon, rare or epic armor/weapons with a recognized conservative TSM destroy-value source. It is an estimate of potential materials, not a guarantee of ability to disenchant or sale of those materials.
-- **Vendor** if immediate merchant proceeds win after conservative risk adjustment, subject to stale-data and unknown-DE safety checks.
-- **Hold** when data is insufficient, the market appears temporarily depressed, a credible alternative is uncertain, or AH pricing is unverified and would otherwise trigger liquidation.
+Realistic resale is the lowest available positive value from current minimum buyout, a recent verified provider minimum, TSM recent value, market value and regional sale average. A minimum-buyout estimate is required. Net resale deducts the configured AH commission. These are estimates, not guaranteed sale prices or profit; deposits, listing fees and future sale timing are not known.
 
-The default expiry weight schedules are 100%, 90%, 75%, 55%, 35% and 20% for 0, 1, 2, 3, 4 and 5+ expiry rounds. Regional sale rates below 20% and 5% apply additional discounts. These are deliberately configurable heuristics, not measured individual sale probabilities. Expiries are grouped by a one-hour gap rather than counted as item quantities. A successful AH sale resets the count for the same item on the active realm; vendor sales and cancelled auctions don't. The ledger adapter reads TSM's last-saved CSV data, so recent sale/expiry events may only be reflected after TSM has serialized them and WoW is reloaded or restarted.
+Default expiry weights are 100%, 90%, 75%, 55%, 35% and 20% for 0, 1, 2, 3, 4 and 5+ expiry rounds. Regional sale rates below 20% and 5% apply additional discounts. Expiries are grouped by a one-hour gap rather than counted as separate stack quantities, and a successful AH sale for the same item on the active realm resets the count. Cancelled auctions and vendor sales do not count as successful AH sales.
 
-### Disenchant price source
+The saved-ledger adapter may not see recent transactions until TSM serializes its accounting data. Missing or unknown history is shown as unavailable. The score is a configurable heuristic, not a statistical prediction of sale probability.
 
-TSM's `destroy` source can be inflated if calculated from historical market value. This alpha trusts only the already-established custom source named `ffresale`, with exactly this formula (whitespace and case ignored):
+### Disenchant price configuration
+
+TSM's `destroy` value can be inflated if its price source relies on historical asking prices. This version trusts only the named conservative TSM custom source `ffresale`, with the following formula (whitespace and case ignored):
 
 ```text
 check(dbminbuyout, min(dbminbuyout, dbrecent, dbmarket, dbregionsaleavg))
 ```
 
-If it exists, select `ffresale` in the TSM settings for its Destroy Value Price Source, then reload WoW. If your latest TSM settings already have it selected, no changes are necessary. If it is absent, create it in TSM's Custom Sources first. Without a trusted source the Companion will explain why DE data is restricted. No source is added or changed automatically.
+Create or select this custom source in TSM's Custom Sources, then select `ffresale` as its Destroy Value Price Source and reload. The Companion does **not** make this configuration change automatically. Without a trusted source, DE recommendations are restricted.
 
-## Compatibility and scope
+Only eligible-looking gear is considered; actual disenchantability, skill requirements and material sales are not guaranteed. A recommendation never performs an action on your behalf.
 
-The Companion uses the public TSM API for item strings and prices; short-window timing and saved accounting are isolated adapters, which can fail closed if TSM changes its formats. It does not modify TSM internals or add price sources to TSM, so existing v5 custom operations remain in TSM, but the Companion's independent 24h value is not yet a usable TSM custom price string. Sniper, shopping and vendoring scans remain controlled by TSM. No automatic purchases, auction posting, vendoring or disenchanting. The inventory scanner covers only carried bags, not bank, mail or auctions.
+## Optional: genuine 24-hour market history
 
-This separation avoids overwriting core patches during TSM updates but is not a guarantee that every future client/API version will work without maintenance.
+The main addon requires no Python or external helper. It works with TSM's public API and records distinct local price changes for observed items. Those local observations are **not verified provider download timestamps**; unchanged fingerprints are not repeatedly counted.
+
+For verified 24-hour history, clone or download this source repository and run the offline collector with Python 3. It reads your existing TSM AppHelper data and uses the actual provider download timestamp. It makes no network requests and executes no input Lua.
+
+```powershell
+python tools/collect_market.py --game-folder "C:\Path\To\WoW\_forever_" --watch
+```
+
+The first successful collection creates an optional second addon, **TSM Forever Companion - Local Market Data**. Restart WoW and enable it once; later updates to snapshots can be loaded with `/reload`. The collector checks every five minutes and stops with Ctrl+C. It needs fresh TSM AppHelper downloads; running the script cannot manufacture current prices.
+
+History contains at most one snapshot per hour per realm/faction, for the last 24 hours. Median requires three observations spanning at least two hours, with the newest no more than six hours old. Items or variants missing from the source remain unknown.
+
+The local data addon's folder is separate from the manager-installed Companion. Normal Companion updates therefore cannot replace the generated history. The data addon is deliberately **not** included in release ZIPs.
+
+## Privacy and security
+
+- No account linking, telemetry, network calls, credentials, or remote data submission in the Companion or collector.
+- TSM files and operations are read only. The addon may inspect the player's carried items, TSM price sources and saved sale/expiry ledger in memory; it does not transmit or copy transaction records to the repository.
+- Preferences and bounded local observations are saved in WoW's own `TradeSkillMaster_Companion.lua` SavedVariables file.
+- The collector writes only its local cache in `WTF/TradeSkillMaster_Companion_MarketCache.json` and `Interface/AddOns/TradeSkillMaster_Companion_Data/`. Snapshot data contains realm/faction, timestamps, item keys and prices, not personal transactions.
+- Install packages contain an explicit allowlist of addon runtime files and the MIT license. No helper, generated feed, account data or third-party TSM files are bundled.
+- Never attach full SavedVariables, AppData.lua, credentials or account folders to public bug reports. See [SECURITY.md](SECURITY.md) for reporting.
+
+### Uninstall
+
+Remove TSM Forever Companion in your addon manager or remove its own addon directory. If you ran the optional collector, stop it and remove the separate `TradeSkillMaster_Companion_Data` directory and market cache if desired. To reset preferences and local observations, close WoW and remove the Companion's own SavedVariables file and backup. Do not remove TradeSkillMaster's SavedVariables.
+
+## Limitations and roadmap
+
+- Existing TSM Auctioning, Shopping, Sniper and Vendoring operations are unchanged. The Companion is not a custom TSM price source or automatic purchasing/posting tool.
+- Inventory scanning currently covers carried bags, not banks, mail or auctions.
+- Market and accounting adapters may need updates when TSM changes its formats. The core independence reduces update conflicts, but it does not guarantee permanent compatibility.
+- Planned: in-game compatibility validation, improved personal sale data analysis, and dedicated conservative deal-evaluation views.
 
 ## Development
 
-- `TradeSkillMaster_Companion/`: in-game addon (Lua/TOC).
-- `tools/install.py`: independent installation, preserves existing generated feed.
-- `tools/collect_market.py`: optional local timestamped market collector.
-- `tests/`: synthetic deterministic Lua and Python tests.
-
-Run the suite from the repository root:
+The repository includes an original Lua addon, optional Python helper tools and deterministic tests. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```sh
 lua5.1 tests/test.lua
 python -m unittest discover -s tests -v
+python tools/package.py
 ```
 
-A separate in-game smoke test is required on WoW Forever and TSM 4.15.15: open/close the GUI, check all tabs and toggle settings, hover looted gear and materials, verify the ledger on the Market tab, change the settings and reload, compare sample prices against an actual AH scan. Test before making irreversible decisions.
+The ZIP is produced in `dist/`. Every new version on `main` is checked and published by the release workflow, provided GitHub Actions is enabled. Version suffixes such as `-alpha` produce prereleases. See [CHANGELOG.md](CHANGELOG.md).
 
-## Roadmap
+## License
 
-- Validate native WoW Forever 1.60.1 UI hooks and TSM 4.15.15 in game.
-- Improve live accounting / purchase-to-sale tracking through a stable interface if available.
-- Add a dedicated conservative deal-evaluation view for sniper, vendor searches and shopping without relying on inflated historical market values.
-- Explore public, documented extension points for custom sources, without changing TSM internals.
+[MIT](LICENSE). The license covers this Companion's original code and documentation, not TradeSkillMaster, World of Warcraft or their respective assets.

@@ -89,4 +89,10 @@ TradeSkillMasterDB["g@ @userData@customPriceSources"]={ffresale="check(dbminbuyo
 eq(C.bridge.destroyTrusted(),true,"known conservative source")
 prices["dbregionsalerate * 1000"]=0
 eq(C.bridge.regionRate("i:1"),0,"zero rate valid")
+_G.TSMCompanionLocalMarketFeed={schema=1,realms={["Normal-Horde"]={{time=now,prices={["i:1"]=123}}}}}
+load("MarketFeed")
+eq(C.feed.realms["Normal-Horde"][1].prices["i:1"],123,"optional data addon feed")
+_G.TSMCompanionLocalMarketFeed={schema=2,realms={}}
+load("MarketFeed")
+eq(next(C.feed.realms),nil,"incompatible local feed ignored")
 print("Passed "..tests.." Lua assertions; all addon modules parse.")

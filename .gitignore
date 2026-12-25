@@ -1,6 +1,41 @@
+# Build artifacts and development caches
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
 dist/
+build/
 *.zip
+.venv/
+venv/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Never commit installed game or addon data, backups, logs, or diagnostics.
+WTF/
+SavedVariables/
+Cache/
+Logs/
+Interface/
+TradeSkillMaster/
+TradeSkillMaster_AppHelper/
+TradeSkillMaster_Companion_Data/
 TradeSkillMaster_Companion_MarketCache.json
+AppData.lua
+TradeSkillMaster.lua
+TradeSkillMaster.lua.bak
+TSMCompanionDB.lua
 *.lua.bak
+*.bak
+*.log
+
+# Local credentials/configuration
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+credentials.json
+secrets.json

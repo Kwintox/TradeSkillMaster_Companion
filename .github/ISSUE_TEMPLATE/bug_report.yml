@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a reproducible Companion issue
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Please do not attach full SavedVariables, AppData.lua, credentials, account folders, or private logs. Redact identifying information."
+  - type: input
+    id: versions
+    attributes:
+      label: Game, TSM and Companion versions
+      placeholder: "WoW Forever 1.60.1 / TSM 4.15.x / Companion 0.1.x"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Sanitized Lua error (optional)

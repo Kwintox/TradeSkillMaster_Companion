@@ -1,4 +1,6 @@
--- Optional generated file. tools/collect_market.py writes provider-timestamped data here.
--- This placeholder is intentionally empty; the addon also works without the collector.
+-- Read optional locally generated data from the separate companion data addon.
+-- A public release never includes market snapshots.
 local _, C = ...
-C.feed = {schema=1, realms={}}
+local data = _G.TSMCompanionLocalMarketFeed
+C.feed = type(data) == "table" and data.schema == 1 and type(data.realms) == "table"
+    and data or {schema=1, realms={}}
