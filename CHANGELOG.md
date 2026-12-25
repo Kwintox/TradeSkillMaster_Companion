@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6-alpha
+
+- Hide AH pricing and market details for confirmed bound and quest-only items, while retaining recommendations and vendor/disenchant information.
+
 ## 0.2.5-alpha
 
 - Use a smaller circular minimap button, visible only while hovering the minimap or button.
