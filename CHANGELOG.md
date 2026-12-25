@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1-beta
+
+- Simplify Inventory to a search, one action filter and a list ordered by estimated proceeds.
+- Give Market a 30-day sales summary, top sales and optional data-source details.
+- Keep item tooltips to realistic sell price and recommendation. Hold Shift for a shorter explanation.
+- Restore the minimap icon. Drag it around the minimap to save its position.
+- Show a deal for review when the captured offer itself is the current price floor and enough independent price data and competition remain.
+
 ## 0.9.0-beta
 
 - Stabilize quest-only and bound recommendations, inventory filtering and missing-data handling.

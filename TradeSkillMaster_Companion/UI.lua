@@ -26,143 +26,261 @@ local function edit(parent,label,x,y,value,w)
 end
 local function newPage()
     local frame=CreateFrame("Frame",nil,U.frame)
-    frame:SetPoint("TOPLEFT",U.frame,"TOPLEFT",16,-91)
+    frame:SetPoint("TOPLEFT",U.frame,"TOPLEFT",16,-83)
     frame:SetPoint("BOTTOMRIGHT",U.frame,"BOTTOMRIGHT",-16,15)
     return frame
 end
 -- Reuse page frames on reopening. Rebuild only inventory list rows after a refresh.
+local money=C.money
+local neutral={.74,.79,.84}
+local green={.32,.87,.64}
+local red={1,.42,.42}
+local actionLabel=C.actionLabels
+local function color(label,rgb) label:SetTextColor(unpack(rgb)) end
+
+local function surface(parent,x,y,w,h,r,g,b)
+    local fill=parent:CreateTexture(nil,"BACKGROUND")
+    fill:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+    fill:SetSize(w,h)
+    fill:SetColorTexture(r,g,b,1)
+    return fill
+end
+local function flatButton(parent,label,x,y,w,onClick)
+    local b=CreateFrame("Button",nil,parent)
+    b:SetSize(w,26)
+    b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y)
+    b:SetNormalFontObject("GameFontHighlightSmall")
+    b:SetHighlightFontObject("GameFontHighlightSmall")
+    b:SetDisabledFontObject("GameFontNormalSmall")
+    surface(b,0,0,w,26,.10,.15,.19)
+    local active=surface(b,0,-24,w,2,.32,.87,.64)
+    active:Hide()
+    b.selected=active
+    local highlight=b:CreateTexture(nil,"HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(.9,.95,1,.10)
+    b:SetText(label)
+    b:SetScript("OnClick",onClick)
+    return b
+end
 local function setHeader()
-    local ready=C.bridge.ready()
-    U.status:SetText(ready and "|cff53d6adTSM API available|r" or "|cffffb54fTSM API unavailable|r")
+    U.status:SetText(C.bridge.ready() and "" or "|cffffb54fTSM unavailable|r")
+end
+local function itemName(label,name)
+    -- Avoid splitting a hyperlink or a multibyte character.
+    label:SetText(name)
+    if label.SetMaxLines then label:SetMaxLines(1) end
 end
 local function inventory(parent)
-    local filterButtons={}
-    local listHeader=text(parent,"GameFontNormal","Carried inventory",0,-4,350)
-    local updated=text(parent,"GameFontHighlightSmall","",0,-27,650)
-    local summary=text(parent,"GameFontHighlightSmall","",0,-48,650)
-    local selected=U.filter
-    local opts={action=selected,sort="Value",ascending=false}
-    local search=CreateFrame("EditBox",nil,parent,"InputBoxTemplate")
-    search:SetSize(150,22);search:SetPoint("TOPLEFT",parent,"TOPLEFT",52,-104);search:SetAutoFocus(false)
-    text(parent,"GameFontHighlightSmall","Search",0,-108,50)
+    local opts={action=U.filter,sort="Value"}
+    text(parent,"GameFontNormalLarge","Your bags",0,-4,310)
+    local summary=text(parent,"GameFontHighlightSmall","",350,-9,240)
+    summary:SetJustifyH("RIGHT")
     local refreshRows
+    flatButton(parent,"Refresh",608,0,82,function() refreshRows(true) end)
+
+    local search=CreateFrame("EditBox",nil,parent,"InputBoxTemplate")
+    search:SetSize(216,26)
+    search:SetPoint("TOPLEFT",parent,"TOPLEFT",6,-39)
+    search:SetAutoFocus(false)
+    local placeholder=text(search,"GameFontDisableSmall","Search bags",6,-7,197)
+    search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+    search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
+    local menu
+    local filter=flatButton(parent,"All actions",236,-39,140,function()
+        if menu:IsShown() then menu:Hide() else menu:Show() end
+    end)
+    local arrow=filter:CreateTexture(nil,"ARTWORK")
+    arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+    arrow:SetSize(14,14)
+    arrow:SetPoint("RIGHT",filter,"RIGHT",-5,0)
+    menu=CreateFrame("Frame",nil,filter,"BackdropTemplate")
+    menu:SetSize(140,138)
+    menu:SetPoint("TOPLEFT",filter,"BOTTOMLEFT",0,-2)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8"})
+    menu:SetBackdropColor(.045,.065,.09,1)
     for i,action in ipairs({"All","AH","Disenchant","Vendor","Hold"}) do
-        filterButtons[i]=button(parent,action,(i-1)*105,-74,100,function()
-            U.filter=action;selected=action;opts.action=action;refreshRows(false)
-        end)
-    end
-    button(parent,"Refresh",580,-74,106,function() refreshRows(true) end)
-    local function cycle(label,x,w,values,field)
-        local index=1
-        local b
-        b=button(parent,label,x,-103,w,function()
-            index=index%#values+1
-            opts[field]=values[index][2]
-            b:SetText(values[index][1]);refreshRows(false)
-        end)
-    end
-    cycle("Quality: All",210,112,{{"Quality: All"},{"Poor",0},{"Common",1},{"Uncommon",2},{"Rare",3},{"Epic",4},{"Legendary",5}},"quality")
-    cycle("Type: All",325,112,{{"Type: All"},{"Weapons",2},{"Armor",4},{"Consumables",0},{"Trade goods",7},{"Recipes",9},{"Misc",15}},"classId")
-    cycle("Binding: All",440,112,{{"Binding: All"},{"Bound",true},{"Unbound",false}},"bound")
-    local function sortButton(label,x,w,key)
-        button(parent,label,x,-132,w,function()
-            if opts.sort==key then opts.ascending=not opts.ascending
-            else opts.sort=key;opts.ascending=key=="Name" or key=="Route" end
+        local label=actionLabel[action] or "All actions"
+        flatButton(menu,label,2,-2-(i-1)*27,136,function()
+            U.filter=action
+            opts.action=action
+            filter:SetText(label)
+            menu:Hide()
             refreshRows(false)
         end)
     end
-    sortButton("Item",4,235,"Name")
-    sortButton("Qty",242,55,"Qty")
-    sortButton("Route",300,130,"Route")
-    sortButton("Exp.",433,75,"Expiries")
-    sortButton("Est. total",511,125,"Value")
+    parent:SetScript("OnHide",function() menu:Hide();search:ClearFocus() end)
+    menu:Hide()
+
+    surface(parent,0,-78,690,25,.085,.12,.15)
+    text(parent,"GameFontHighlightSmall","Item",10,-85,305)
+    text(parent,"GameFontHighlightSmall","Do this",418,-85,130)
+    local valueHeader=text(parent,"GameFontHighlightSmall","Est. total",555,-85,110)
+    valueHeader:SetJustifyH("RIGHT")
+    local empty=text(parent,"GameFontDisable","No items to show.",10,-124,660)
     local scroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT",parent,"TOPLEFT",2,-159);scroll:SetPoint("BOTTOMRIGHT",parent,"BOTTOMRIGHT",-28,5)
-    local body=CreateFrame("Frame",nil,scroll);body:SetSize(640,1);scroll:SetScrollChild(body)
+    scroll:SetPoint("TOPLEFT",parent,"TOPLEFT",0,-105)
+    scroll:SetPoint("BOTTOMRIGHT",parent,"BOTTOMRIGHT",-26,5)
+    local body=CreateFrame("Frame",nil,scroll)
+    body:SetSize(668,1)
+    scroll:SetScrollChild(body)
     local pool={}
     function refreshRows(reload)
         if reload then C.ledger.refresh();C.inventory.refresh() end
-        local totals=C.inventory.totals;local parts={};local value,unknown=0,0
-        for _,act in ipairs(C.actions) do local t=totals[act];if t then
-            parts[#parts+1]=act..": "..C.money(t.value)
-            value=value+t.value;unknown=unknown+t.unknown
-        end end
-        summary:SetText(table.concat(parts,"   |   "))
-        updated:SetText("Estimated actionable total: "..C.money(value).." | "..unknown.." units without actionable estimate")
-        local index=0
-        for _,r in ipairs(C.inventory.select(C.inventory.rows,opts)) do
-            if selected=="All" or selected==r.action then
-                index=index+1
-                local row=pool[index]
-                if not row then
-                    row=CreateFrame("Button",nil,body);row:SetSize(638,22)
-                    row.name=text(row,"GameFontHighlightSmall","",4,-3,235)
-                    row.qty=text(row,"GameFontHighlightSmall","",242,-3,55)
-                    row.action=text(row,"GameFontHighlightSmall","",300,-3,130)
-                    row.expiry=text(row,"GameFontHighlightSmall","",433,-3,75)
-                    row.value=text(row,"GameFontHighlightSmall","",511,-3,125)
-                    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
-                    row:SetScript("OnEnter",function(self)
-                        if GameTooltip and self.link then GameTooltip:SetOwner(self,"ANCHOR_RIGHT");GameTooltip:SetHyperlink(self.link);GameTooltip:Show() end
-                    end)
-                    row:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
-                    pool[index]=row
-                end
-                row:ClearAllPoints();row:SetPoint("TOPLEFT",body,"TOPLEFT",0,-(index-1)*23)
-                row.link=r.link
-                local label=r.name or r.link or "Unknown"
-                if #label>44 and not label:find("|H",1,true) then label=label:sub(1,41).."..." end
-                row.name:SetText(label);row.qty:SetText(r.quantity)
-                row.action:SetText(r.action);local color=C.colors[r.action] or C.colors.Hold;row.action:SetTextColor(unpack(color))
-                row.expiry:SetText(r.rounds~=nil and tostring(r.rounds) or "?")
-                row.value:SetText(r.estimated and C.money(r.estimated*r.quantity) or "—")
-                row:Show()
+        local rows=C.inventory.select(C.inventory.rows,opts)
+        local total=0
+        for index,r in ipairs(rows) do
+            local row=pool[index]
+            if not row then
+                row=CreateFrame("Button",nil,body)
+                row:SetSize(668,29)
+                row:SetPoint("TOPLEFT",body,"TOPLEFT",0,-(index-1)*29)
+                if index%2==0 then surface(row,0,0,668,29,.065,.09,.12) end
+                row.name=text(row,"GameFontHighlight","",10,-8,335)
+                row.qty=text(row,"GameFontHighlightSmall","",355,-9,52)
+                color(row.qty,neutral)
+                row.action=text(row,"GameFontHighlightSmall","",418,-9,130)
+                row.value=text(row,"GameFontHighlight","",555,-8,110)
+                row.value:SetJustifyH("RIGHT")
+                row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
+                row:SetScript("OnEnter",function(self)
+                    if GameTooltip and self.link and not menu:IsShown() then
+                        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+                        GameTooltip:SetHyperlink(self.link)
+                        GameTooltip:Show()
+                    end
+                end)
+                row:SetScript("OnLeave",function(self)
+                    if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+                end)
+                pool[index]=row
             end
+            row.link=r.link
+            local value=r.estimated and r.estimated*r.quantity
+            total=total+(value or 0)
+            itemName(row.name,r.name or r.link or "Unknown item")
+            row.qty:SetText(r.quantity>1 and "x"..r.quantity or "")
+            row.action:SetText(actionLabel[r.action] or "Hold")
+            color(row.action,C.colors[r.action] or C.colors.Hold)
+            row.value:SetText(value and money(value) or "—")
+            row:Show()
         end
-        for i=index+1,#pool do pool[i]:Hide() end
-        body:SetHeight(math.max(1,index*23));scroll:SetVerticalScroll(0)
-        if index==0 then listHeader:SetText("Carried inventory — no matching items") else listHeader:SetText("Carried inventory — "..index.." item types") end
+        for i=#rows+1,#pool do pool[i]:Hide();pool[i].link=nil end
+        empty:SetShown(#rows==0)
+        summary:SetText(total>0 and ("Estimated total  |cffffffff"..money(total).."|r") or "")
+        body:SetHeight(math.max(1,#rows*29))
+        scroll:SetVerticalScroll(0)
     end
-    search:SetScript("OnTextChanged",function(self) opts.query=self:GetText();refreshRows(false) end)
+    search:SetScript("OnTextChanged",function(self)
+        menu:Hide()
+        opts.query=self:GetText()
+        placeholder:SetShown(opts.query=="")
+        refreshRows(false)
+    end)
     U.refreshInventory=refreshRows
     refreshRows(true)
 end
 local function market(parent)
-    text(parent,"GameFontNormalLarge","Market intelligence",0,-4,600)
-    local realmText=text(parent,"GameFontHighlight","",0,-40,640)
-    local snapshotsText=text(parent,"GameFontHighlight","",0,-68,640)
-    local timestampText=text(parent,"GameFontHighlight","",0,-96,640)
-    text(parent,"GameFontHighlightSmall","Without the optional collector, local observations are recorded only when the price fingerprint changes. Their provider timestamp cannot be verified.",0,-131,650)
-    local ledgerText=text(parent,"GameFontHighlight","",0,-188,650)
-    local deText=text(parent,"GameFontHighlight","",0,-216,650)
-    U.personalStatus=text(parent,"GameFontHighlight","",0,-244,650)
-    text(parent,"GameFontNormal","Transaction analytics (30 days)",0,-278,650)
-    local proceeds=text(parent,"GameFontHighlight","",0,-304,650)
-    local profit=text(parent,"GameFontHighlight","",0,-328,650)
-    local coverage=text(parent,"GameFontHighlightSmall","",0,-352,650)
-    text(parent,"GameFontHighlightSmall","FIFO estimate from up to 180 days of saved AH purchases; farmed or older stock may be unmatched. Excludes deposits and other costs.",0,-376,650)
-    button(parent,"Refresh ledger",0,-416,130,function() C.ledger.refresh();U.refreshMarket() end)
+    text(parent,"GameFontNormalLarge","Last 30 days",0,-4,300)
+    flatButton(parent,"Refresh",608,0,82,function() C.ledger.refresh();U.refreshMarket() end)
+    local function metric(label,x)
+        surface(parent,x,-40,222,72,.085,.125,.16)
+        local title=text(parent,"GameFontHighlightSmall",label,x+12,-52,200)
+        color(title,neutral)
+        return text(parent,"GameFontNormalLarge","—",x+12,-76,200)
+    end
+    local net=metric("AH earnings",0)
+    local quantity=metric("Items sold",234)
+    local profit=metric("Profit on tracked buys",468)
+    local sellerTitle=text(parent,"GameFontNormal","Top sales",0,-131,210)
+    local info=text(parent,"GameFontDisableSmall","",0,-162,680)
+    local sellers={}
+    for i=1,5 do
+        local y=-158-(i-1)*28
+        local f=CreateFrame("Frame",nil,parent)
+        f:SetSize(690,27)
+        f:SetPoint("TOPLEFT",parent,"TOPLEFT",0,y)
+        surface(f,0,0,690,27,.065,.09,.12)
+        local name=text(f,"GameFontHighlight","",10,-7,470)
+        local value=text(f,"GameFontHighlightSmall","",480,-8,198)
+        value:SetJustifyH("RIGHT")
+        sellers[i]={frame=f,name=name,value=value}
+    end
+    local details=CreateFrame("Frame",nil,parent)
+    details:SetAllPoints()
+    local detailsButton
+    local function showDetails(show)
+        details:SetShown(show)
+        sellerTitle:SetShown(not show)
+        for _,row in ipairs(sellers) do row.frame:SetShown(not show and row.hasSale==true) end
+        info:SetShown(not show and not sellers[1].hasSale)
+        detailsButton:SetText(show and "Top sales" or "Details")
+    end
+    detailsButton=flatButton(parent,"Details",608,-124,82,function() showDetails(not details:IsShown()) end)
+    detailsButton:SetFrameLevel(details:GetFrameLevel()+1)
+    text(details,"GameFontNormal","About these numbers",0,-131,450)
+    local function detail(label,y)
+        surface(details,0,y,690,28,.065,.09,.12)
+        text(details,"GameFontHighlightSmall",label,10,y-8,238)
+        return text(details,"GameFontHighlightSmall","",252,y-8,420)
+    end
+    local gross=detail("Sales before AH cut",-160)
+    local coverage=detail("Items with a tracked buy",-190)
+    local snapshots=detail("24-hour price history",-220)
+    local source=detail("Sales data",-250)
+    local de=detail("Disenchant prices",-280)
+    local waiting={}
+    local learning=text(parent,"GameFontHighlightSmall","",0,-326,685)
+    text(parent,"GameFontDisableSmall","Hold Shift on an item to see why it got its advice.",0,-347,685)
     U.refreshMarket=function()
-        local _,key=C.realm()
-        local feed=key and C.feed and type(C.feed.realms)=="table" and C.feed.realms[key]
-        local n,latest=0,nil
-        for _,snap in pairs(type(feed)=="table" and feed or {}) do
-            if type(snap)=="table" and type(snap.time)=="number" and snap.time>C.now()-86400 and snap.time<=C.now() then
-                n=n+1;latest=math.max(latest or snap.time,snap.time)
+        local L=C.ledger
+        local sales,ranked=L.salesSummary()
+        waiting={}
+        local p=L.profit
+        net:SetText(sales and money(sales.net) or "—")
+        quantity:SetText(sales and tostring(sales.quantity) or "—")
+        local pnl=p and p.matched>0 and p.profit
+        profit:SetText(pnl and ((pnl<0 and "-" or pnl>0 and "+" or "")..money(math.abs(pnl))) or "—")
+        color(profit,pnl and (pnl>0 and green or pnl<0 and red or neutral) or neutral)
+        for i,row in ipairs(sellers) do
+            local sale=ranked[i]
+            row.hasSale=sale~=nil
+            if sale then
+                local id=tonumber(sale.item:match("^i:(%d+)"))
+                local getName=C_Item and C_Item.GetItemNameByID
+                local name=id and ((getName and getName(id)) or (GetItemInfo and GetItemInfo(id)))
+                if id and not name then waiting[id]=true end
+                itemName(row.name,name or (id and ("Item #"..id) or sale.item))
+                row.value:SetText(money(sale.net))
             end
         end
-        realmText:SetText("Realm/faction: "..tostring(key or "Unknown"))
-        snapshotsText:SetText("Provider snapshots in last 24h: "..n)
-        timestampText:SetText(latest and ("Last provider update: "..math.floor((C.now()-latest)/60).." minutes ago") or "No timestamped provider feed loaded.")
-        ledgerText:SetText("Accounting: "..C.ledger.status)
-        deText:SetText("Disenchant pricing: "..(C.bridge.destroyTrusted() and "conservative TSM source detected" or "unverified; DE recommendations restricted"))
-        U.personalStatus:SetText("Own AH sale prices: "..(C.ledger.priceReady and "saved ledger available" or "unavailable"))
-        local p=C.ledger.profit
-        local function signed(v) return (v<0 and "-" or "")..C.money(math.abs(v)) end
-        proceeds:SetText(p and ("Recorded gross sales: "..C.money(p.gross).." | Est. net: "..C.money(p.net)) or "Purchase/sale ledger unavailable")
-        profit:SetText(p and p.matched>0 and ("Matched estimated profit: "..signed(p.profit).." | Cost: "..C.money(p.cost)) or "Matched profit unavailable")
-        coverage:SetText(p and (p.matched.." matched units | "..p.unmatched.." unmatched units (unknown cost)") or "")
+        info:SetText(sales and "No auction sales recorded yet." or "No saved auction sales data.")
+        gross:SetText(sales and money(sales.gross) or "Unavailable")
+        coverage:SetText(p and (p.matched.." of "..(p.matched+p.unmatched).." sold") or "Purchase history unavailable")
+        local _,key=C.realm()
+        local feed=key and C.feed and type(C.feed.realms)=="table" and C.feed.realms[key]
+        local count,now=0,C.now()
+        for _,snap in pairs(type(feed)=="table" and feed or {}) do
+            if type(snap)=="table" and type(snap.time)=="number" and snap.time>now-86400 and snap.time<=now and type(snap.prices)=="table" then
+                count=count+1
+            end
+        end
+        snapshots:SetText(count>0 and count.." saved price snapshots" or "No recent price snapshots")
+        source:SetText(L.priceReady and "Last saved TSM records" or "Unavailable")
+        de:SetText(C.bridge.destroyTrusted() and "Available" or "Unverified")
+        local status
+        if not C.db.settings.useAdaptiveSales then status="Off"
+        elseif not L.priceReady or not L.expiryReady then status="Waiting for saved sales and expiries"
+        else status="On · Needs 5 sales or expiries per item" end
+        learning:SetText("Advice from your history  |cffffffff"..status.."|r")
+        showDetails(details:IsShown())
     end
+    parent:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    parent:SetScript("OnEvent",function(self,_,id,success)
+        if success and waiting[id] and self:IsVisible() then U.refreshMarket() end
+    end)
+    details:Hide()
     U.refreshMarket()
 end
 local function settings(parent)
@@ -192,7 +310,8 @@ local function settings(parent)
     switches.minimap=checkbox(parent,"Show minimap button",340,-307,s.minimap,function(v)s.minimap=v;U.updateMinimap() end)
     switches.usePersonalSales=checkbox(parent,"Cap resale by own actual sales",340,-334,s.usePersonalSales,function(v)s.usePersonalSales=v;C.deals.generation=C.deals.generation+1 end)
     switches.useAdaptiveSales=checkbox(parent,"Adapt to own sale outcomes",340,-202,s.useAdaptiveSales,function(v)s.useAdaptiveSales=v end)
-    local feedback=text(parent,"GameFontHighlightSmall","Numeric settings take effect on Save.",0,-369,620)
+    flatButton(parent,"Deal rules",566,-365,124,function() U.showPage("Deal Rules") end)
+    local feedback=text(parent,"GameFontHighlightSmall","Numeric settings take effect on Save.",0,-369,330)
     U.refreshSettings=function()
         s=C.db.settings
         profileLabel:SetText("Profile: "..s.sellingProfile)
@@ -222,7 +341,7 @@ end
 
 local function deals(parent)
     local D=C.deals
-    text(parent,"GameFontNormalLarge","Deal Finder",0,-4,350)
+    text(parent,"GameFontNormalLarge","Find deals",0,-4,350)
     local status=text(parent,"GameFontHighlightSmall","",0,-31,650)
     local hint=text(parent,"GameFontHighlightSmall","",0,-50,650)
     local filter="All";local pool={}
@@ -238,7 +357,7 @@ local function deals(parent)
     for i,route in ipairs({"All","AH","Vendor","Disenchant"}) do
         button(parent,route,(i-1)*100,-108,95,function()filter=route;render() end)
     end
-    local review=checkbox(parent,"Show Review estimates",414,-108,C.db.settings.dealShowReview,function(v)
+    local review=checkbox(parent,"Show uncertain deals",414,-108,C.db.settings.dealShowReview,function(v)
         C.db.settings.dealShowReview=v;render()
     end)
     for _,col in ipairs({{"Item",4,210},{"Qty",217,48},{"Route",272,108},{"Cost",380,90},{"Est. profit",476,93},{"ROI",579,68}}) do
@@ -302,19 +421,20 @@ local function deals(parent)
                     row.result=r
                     row.name:SetText(r.name);row.qty:SetText(r.qty)
                     row.route:SetText(r.review and (r.route.." *") or r.route)
-                    local color=r.review and C.colors.Hold or C.colors[r.route] or C.colors.Hold
-                    row.route:SetTextColor(unpack(color))
+                    color(row.route,r.review and C.colors.Hold or C.colors[r.route] or C.colors.Hold)
                     row.cost:SetText(C.money(r.cost));row.profit:SetText(C.money(r.profit))
-                    row.roi:SetText(string.format("%.0f%%",r.roi));row:Show()
+                    row.roi:SetText(string.format("+%.0f%%",r.roi));color(row.roi,r.review and C.colors.Hold or green);row:Show()
                 end
             end
         end
         for i=index+1,#pool do pool[i]:Hide();pool[i].result=nil end
         body:SetHeight(math.max(1,index*23))
-        if not D.open then hint:SetText("No requests or purchases are made by the Companion.")
-        elseif not current and count>0 then hint:SetText("New results available. Analyze to calculate fresh candidates.")
-        elseif count==0 then hint:SetText("Run an AH item search, TSM Shopping or Sniper scan; then Analyze.")
-        else hint:SetText(index.." results | "..hidden.." review hidden | "..(D.analyzedItems or 0).." item types | * Review, "..D.ttl.."s expiry") end
+        if not D.open then hint:SetText("")
+        elseif not current and count>0 then hint:SetText("Click Analyze to check these results.")
+        elseif count==0 then hint:SetText("Run a search in the Auction House or TSM.")
+        elseif hidden>0 then hint:SetText(index.." deals shown · "..hidden.." uncertain")
+        elseif index==0 then hint:SetText("No deals met your rules for this view.")
+        else hint:SetText(index.." deals shown") end
     end
     local elapsed,previous=0,nil
     parent:SetScript("OnUpdate",function(_,dt)
@@ -332,7 +452,8 @@ local function deals(parent)
 end
 local function dealRules(parent)
     local s=C.db.settings
-    text(parent,"GameFontNormalLarge","Deal Finder rules",0,-4,620)
+    text(parent,"GameFontNormalLarge","Deal Finder rules",0,-4,530)
+    flatButton(parent,"Settings",566,0,124,function() U.showPage("Settings") end)
     local keys={{"dealMinProfit","Min. net profit (copper)"},{"dealMinROI","Min. profit / cost (%)"},
         {"dealMaxBuyout","Max. purchase (copper; 0=off)"},{"dealMinSaleRate","Min. regional sale rate (%)"},
         {"dealReserve","AH listing reserve (%)"},{"dealDEHaircut","DE risk discount (%)"},
@@ -374,7 +495,11 @@ function U.showPage(page)
     elseif page=="Deal Rules" then U.refreshRules()
     else U.refreshSettings() end
     parent:Show()
-    for title,b in pairs(U.tabs) do if title==page then b:Disable() else b:Enable() end end
+    for title,b in pairs(U.tabs) do
+        local selected=title==page or (title=="Settings" and page=="Deal Rules")
+        b.selected:SetShown(selected)
+        if title==page then b:Disable() else b:Enable() end
+    end
 end
 function U.open(page)
     if page then U.page=page end
@@ -386,52 +511,71 @@ function U.open(page)
         f:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
         f:SetBackdropColor(.045,.065,.09,.97);f:SetBackdropBorderColor(.19,.28,.32,1)
         local header=text(f,"GameFontNormalLarge","TSM Forever Companion",16,-13,420);header:SetTextColor(.32,.87,.64)
-        U.status=text(f,"GameFontHighlightSmall","",16,-39,630)
+        U.status=text(f,"GameFontHighlightSmall","",530,-18,135)
         local close=CreateFrame("Button",nil,f,"UIPanelCloseButton");close:SetPoint("TOPRIGHT",f,"TOPRIGHT",-3,-3)
-        U.tabs={};for i,label in ipairs({"Inventory","Deals","Market","Settings","Deal Rules"}) do
-            U.tabs[label]=button(f,label,16+(i-1)*130,-59,120,function() U.showPage(label) end)
+        U.tabs={};for i,label in ipairs({"Inventory","Deals","Market","Settings"}) do
+            U.tabs[label]=flatButton(f,label,16+(i-1)*175,-45,165,function() U.showPage(label) end)
         end
         if UISpecialFrames then table.insert(UISpecialFrames,"TSMCompanionMainFrame") end
     end
     U.frame:Show();U.showPage(U.page)
 end
 function U.toggle() if U.frame and U.frame:IsShown() then U.frame:Hide() else U.open() end end
-function U.updateMinimap()
+function U.updateMinimap(reset)
     if not Minimap then return end
+    local settings=C.db.settings
+    if reset and not C.readOnly then settings.minimapAngle=C.defaults.minimapAngle end
+    local function place(button,angle)
+        local width,height=Minimap:GetSize()
+        button:ClearAllPoints()
+        button:SetPoint("CENTER",Minimap,"CENTER",math.cos(angle)*width/2,math.sin(angle)*height/2)
+    end
     if not U.minimap then
         local b=CreateFrame("Button","TSMCompanionMinimapButton",Minimap)
-        b:SetSize(24,24);b:SetFrameStrata("MEDIUM");b:SetPoint("TOPRIGHT",Minimap,"TOPRIGHT",0,-16)
-        local icon=b:CreateTexture(nil,"ARTWORK")
-        icon:SetSize(18,18);icon:SetPoint("CENTER");icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
-        local mask=b:CreateMaskTexture()
-        mask:SetAllPoints(icon);mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
-        icon:AddMaskTexture(mask)
-        local border=b:CreateTexture(nil,"OVERLAY")
-        border:SetSize(42,42);border:SetPoint("TOPLEFT",b,"TOPLEFT",0,0)
-        border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+        b:SetSize(26,26)
+        b:SetFrameLevel(Minimap:GetFrameLevel()+6)
+        b:SetNormalTexture("Interface\\Icons\\INV_Misc_Coin_01")
+        local icon=b:GetNormalTexture()
+        icon:ClearAllPoints()
+        icon:SetPoint("CENTER")
+        icon:SetSize(19,19)
+        surface(b,0,0,26,26,.07,.095,.12)
         b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+        b:RegisterForDrag("LeftButton")
         b:SetScript("OnClick",function() U.toggle() end)
-        b:SetScript("OnEnter",function(self) GameTooltip:SetOwner(self,"ANCHOR_LEFT");GameTooltip:SetText("TSM Forever Companion");GameTooltip:Show() end)
-        b:SetScript("OnLeave",function() GameTooltip:Hide() end)
-        U.minimap=b
-        local watcher=CreateFrame("Frame",nil,Minimap)
-        local elapsed,grace=0,0
-        watcher:SetScript("OnUpdate",function(_,dt)
-            elapsed=elapsed+dt
-            if elapsed<.05 then return end
-            if not C.db.settings.minimap then b:Hide();grace=0
-            elseif Minimap:IsMouseOver() or (b:IsShown() and b:IsMouseOver()) then
-                grace=.25;b:Show()
-            else
-                grace=math.max(0,grace-elapsed)
-                if grace==0 then b:Hide() end
-            end
-            elapsed=0
+        b:SetScript("OnEnter",function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self,"ANCHOR_LEFT")
+            GameTooltip:SetText("TSM Forever Companion")
+            GameTooltip:AddLine("Click to open. Drag to move.",.74,.79,.84)
+            GameTooltip:Show()
         end)
-        b:Hide()
+        b:SetScript("OnLeave",function(self)
+            if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        end)
+        b:SetScript("OnDragStart",function(self)
+            if C.readOnly then return end
+            if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+            self:SetScript("OnUpdate",function()
+                local cx,cy=Minimap:GetCenter()
+                if not cx or not cy then return end
+                local x,y=GetCursorPosition()
+                local scale=Minimap:GetEffectiveScale()
+                local width,height=Minimap:GetSize()
+                if width<=0 or height<=0 then return end
+                x,y=(x/scale-cx)/width,(y/scale-cy)/height
+                if x*x+y*y<.01 then return end
+                local angle=math.atan2(y,x)
+                C.db.settings.minimapAngle=angle
+                place(self,angle)
+            end)
+        end)
+        b:SetScript("OnDragStop",function(self) self:SetScript("OnUpdate",nil) end)
+        b:SetScript("OnHide",function(self) self:SetScript("OnUpdate",nil) end)
+        U.minimap=b
     end
-    if not C.db.settings.minimap then U.minimap:Hide()
-    elseif Minimap:IsMouseOver() then U.minimap:Show() end
+    place(U.minimap,settings.minimapAngle)
+    U.minimap:SetShown(settings.minimap)
 end
 function U.registerNative()
     if not Settings or not Settings.RegisterCanvasLayoutCategory or not Settings.RegisterAddOnCategory then return end

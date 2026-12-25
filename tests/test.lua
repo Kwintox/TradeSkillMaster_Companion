@@ -46,6 +46,11 @@ TradeSkillMasterDB={
     [prefix.."csvCancelled"]="ignored"
 }
 eq(C.ledger.refresh(),true,"parse ledger")
+local sales,topSales=C.ledger.salesSummary()
+eq(sales.net,475,"money received even without buy records")
+eq(sales.quantity,1,"ignore non-AH sales in totals")
+eq(topSales[1].item,"i:1","rank top sales")
+eq(C.ledger.profit,nil,"missing purchases cannot imply profit")
 eq(C.ledger.rounds("i:1",30),2,"sale reset and stack count not rounds")
 eq(C.ledger.rounds("i:2",30),1,"distinct item")
 eq(C.ledger.rounds("i:3",30),0,"known no history")
@@ -137,6 +142,14 @@ eq(route(found,"AH").profit,2610,"AH commission and reserve with competitor cap"
 eq(route(found,"AH").review,false,"complete verified market")
 eq(route(found,"Disenchant").review,true,"DE estimate always review")
 eq(route(D.evaluate(offer,info,price,1000,true,s), "AH"),nil,"same or cheaper competitor rejects manufactured profit")
+local ownFloor={resale=1000,listingFloor=1000,saleReference=4500,verified=true,rate=.5}
+local afterRemoval=route(D.evaluate(offer,info,ownFloor,4000,true,s),"AH")
+eq(afterRemoval.profit,2610,"remaining competition caps sale estimate")
+eq(afterRemoval.review,true,"removing cheap listing requires review")
+eq(route(D.evaluate(offer,info,ownFloor,1000,true,s),"AH"),nil,"stock at floor prevents a deal")
+eq(route(D.evaluate(offer,info,ownFloor,4000,false,s),"AH"),nil,"only complete searches may replace floor")
+ownFloor.saleReference=nil
+eq(route(D.evaluate(offer,info,ownFloor,4000,true,s),"AH"),nil,"no independent reference prevents deal")
 price.verified=false
 eq(route(D.evaluate(offer,info,price,4000,true,s),"AH").review,true,"unverified market review")
 price.verified=true
@@ -216,6 +229,11 @@ function methods:GetChecked() return self.checked end
 function methods:Show() self.shown=true end
 function methods:Hide() self.shown=false end
 function methods:IsShown() return self.shown end
+function methods:SetShown(v) self.shown=v end
+function methods:GetFrameLevel() return 0 end
+function methods:GetNormalTexture() return newWidget() end
+function methods:SetPoint(...) self.point={...} end
+function methods:HookScript(event,fn) self.scripts[event]=fn end
 function methods:CreateFontString() return newWidget() end
 function methods:CreateTexture() return newWidget() end
 function methods:Enable() self.disabled=false end
@@ -257,6 +275,88 @@ eq(D.generation,generation+1,"settings invalidate evaluated deals")
 D.onClose()
 C.ui.open("Deals");C.ui.refreshDeals()
 eq(C.ui.pages.Deals:IsShown(),true,"empty results after closing auction house")
+C.ui.open("Inventory")
+eq(C.ui.tabs["Deal Rules"],nil,"deal rules moved out of main tabs")
+local previousRefresh=C.inventory.refresh
+C.inventory.refresh=function()
+    C.inventory.rows={
+        {link="item:1",name="Copper",quantity=3,estimated=100,action="AH"},
+        {link="item:2",name="Hide",quantity=1,estimated=400,action="Vendor"}
+    }
+end
+C.ui.refreshInventory(true)
+local copper,hide,filter
+for _,w in ipairs(widgets) do
+    if rawget(w,"link")=="item:1" then copper=w end
+    if rawget(w,"link")=="item:2" then hide=w end
+    if not filter and rawget(w,"label")=="Vendor" and w.scripts.OnClick then filter=w end
+end
+eq(hide.point[5],0,"highest estimated proceeds first")
+eq(copper.point[5],-29,"lower estimated proceeds second")
+filter.scripts.OnClick()
+eq(copper:IsShown(),false,"action filter hides unrelated item")
+C.inventory.refresh=previousRefresh
+
+Minimap=newWidget()
+Minimap.GetSize=function() return 140,140 end
+Minimap.GetEffectiveScale=function() return 1 end
+Minimap.GetCenter=function() return 400,400 end
+GetCursorPosition=function() return 470,400 end
+C.ui.updateMinimap()
+local mapButton=C.ui.minimap
+eq(mapButton:IsShown(),true,"minimap button visible without hover")
+mapButton.scripts.OnDragStart(mapButton)
+mapButton.scripts.OnUpdate()
+eq(C.db.settings.minimapAngle,0,"drag saves a minimap angle")
+mapButton.scripts.OnDragStop(mapButton)
+eq(mapButton.scripts.OnUpdate,nil,"drag updates stop")
+C.ui.updateMinimap(true)
+eq(C.db.settings.minimapAngle,C.defaults.minimapAngle,"minimap reset")
+C.db.settings.minimap=false
+C.ui.updateMinimap()
+eq(mapButton:IsShown(),false,"minimap setting disables button")
+C.db.settings.minimap=true
+
+local shift,postTooltip,bound=0,nil,false
+IsShiftKeyDown=function() return shift end
+Enum={TooltipDataType={Item=0}}
+TooltipDataProcessor={AddTooltipPostCall=function(_,callback) postTooltip=callback end}
+GameTooltip=newWidget()
+GameTooltip.GetItem=function() return nil,"item:123" end
+GameTooltip.GetPrimaryTooltipInfo=function() return {} end
+local lines={}
+GameTooltip.AddLine=function(_,label) if label~=" " then lines[#lines+1]=label end end
+GameTooltip.AddDoubleLine=GameTooltip.AddLine
+GameTooltip.RebuildFromTooltipInfo=function(self)
+    lines={}
+    self.scripts.OnTooltipCleared(self)
+    postTooltip(self,{id=123})
+end
+local beforeBinding,beforeInfo,beforeRecommend=C.bridge.binding,C.bridge.itemInfo,C.recommend.forItem
+C.bridge.binding=function() return bound end
+C.bridge.itemInfo=function() return {bound=bound} end
+C.recommend.forItem=function() return {
+    action="Vendor",reason="Best vendor price",price={resale=100},vendor=50,rounds=2
+} end
+load("Tooltip")
+eq(C.installTooltip(),true,"item tooltip installed")
+local modifierFrame=widgets[#widgets]
+postTooltip(GameTooltip,{id=123})
+eq(table.concat(lines,"|"),"Realistic sell price|Recommendation","normal tooltip only has two fields")
+postTooltip(GameTooltip,{id=123})
+eq(#lines,2,"repeated tooltip callbacks do not duplicate")
+shift=1
+modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
+eq(lines[3],"Best vendor price","Shift expands the open tooltip")
+shift=0
+modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
+eq(#lines,2,"releasing Shift removes detail lines")
+bound=true
+GameTooltip:RebuildFromTooltipInfo()
+eq(table.concat(lines,"|"),"Recommendation","soulbound tooltip omits sale price")
+C.bridge.binding,C.bridge.itemInfo,C.recommend.forItem=beforeBinding,beforeInfo,beforeRecommend
+GameTooltip=nil
+
 local worthless=C.inventory.isWorthless
 eq(worthless({hasNoValue=true,isBound=true},{dataComplete=true,deGear=false}),true,"bound worthless")
 eq(worthless({hasNoValue=true,isBound=false},{dataComplete=true,deGear=false,questOnly=true}),true,"quest worthless")

@@ -27,6 +27,7 @@ frame:SetScript("OnEvent",function(_,event,addon)
             msg=(msg or ""):lower():match("^%s*(.-)%s*$")
             if msg=="refresh" then C.ledger.refresh();C.inventory.refresh();C.message("Refreshed carried inventory and saved ledger.")
             elseif msg=="deals" then C.ui.open("Deals")
+            elseif msg=="resetminimap" then C.ui.updateMinimap(true)
             else C.ui.toggle() end
         end
         _G.TSMCompanion_Open=function() C.ui.toggle() end

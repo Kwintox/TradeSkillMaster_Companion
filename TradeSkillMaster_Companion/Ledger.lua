@@ -92,6 +92,29 @@ function L.refresh()
     L.status=saleOK and "Sales available; expiry ledger unavailable" or "Ledger schema unavailable"
     return false
 end
+-- Sales totals are available even if no purchase history can be read.
+function L.salesSummary()
+    local total,ranked=nil,{}
+    if L.priceReady then
+        total={gross=0,net=0,quantity=0}
+        local afterCut=1-C.db.settings.ahCut/100
+        for item,records in pairs(L.saleRecords) do
+            local gross=0
+            for _,r in ipairs(records) do
+                total.quantity=total.quantity+r.qty
+                gross=gross+r.qty*r.price
+            end
+            total.gross=total.gross+gross
+            ranked[#ranked+1]={item=item,net=gross*afterCut}
+        end
+        total.net=total.gross*afterCut
+        table.sort(ranked,function(a,b)
+            if a.net==b.net then return a.item<b.item end
+            return a.net>b.net
+        end)
+    end
+    return total,ranked
+end
 function L.rounds(item,days)
     if not L.salesReady or not L.expiryReady then return nil end
     local cutoff=math.max(C.now()-days*86400,L.sales[item] or 0)

@@ -1,9 +1,9 @@
 local name, C = ...
 C.name = name
-C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.9.0-beta"
+C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.9.1-beta"
 C.defaults = {
     sellingProfile = "Custom", enabled = true, tooltip = true, showMarket = true, showRecommendation = true,
-    showVendor = true, showDE = true, minimap = true, ahCut = 5,
+    showVendor = true, showDE = true, minimap = true, minimapAngle = 2.45, ahCut = 5,
     expiryDays = 30, holdDip = 30, minDEMargin = 10, minAHMargin = 10,
     minExtraCopper = 100, maxPriceAgeHours = 12, allowUnverifiedLiquidation = false,
     expiryWeights = {100, 90, 75, 55, 35, 20},
@@ -13,6 +13,7 @@ C.defaults = {
     dealMaxCommodityQty = 20, dealShowReview = false,
 }
 C.actions = {"AH", "Disenchant", "Vendor", "Hold"}
+C.actionLabels = {AH="Auction House",Disenchant="Disenchant",Vendor="Vendor",Hold="Hold"}
 C.colors = { AH = {0.32,0.87,0.64}, Disenchant = {0.73,0.55,0.95},
     Vendor = {0.79,0.82,0.87}, Hold = {0.98,0.72,0.31} }
 function C.copy(value)
@@ -73,6 +74,7 @@ function C.sanitizeSettings()
         dealDEHaircut={0,90},dealMaxCommodityQty={1,1000}}) do
         s[k]=C.clamp(s[k],r[1],r[2],C.defaults[k])
     end
+    s.minimapAngle=C.clamp(s.minimapAngle,-math.pi,math.pi,C.defaults.minimapAngle)
     s.dealMaxCommodityQty=math.floor(s.dealMaxCommodityQty);s.personalSaleDays=math.floor(s.personalSaleDays)
     for i=1,6 do s.expiryWeights[i]=C.clamp(s.expiryWeights[i],0,100,C.defaults.expiryWeights[i]) end
 end

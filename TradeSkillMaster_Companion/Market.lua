@@ -116,8 +116,14 @@ function M.get(item,skipObservation)
     if resale and C.db.settings.usePersonalSales and personal and personal.usable and personal.median<resale then
         resale=personal.median;personalApplied=true
     end
+    -- A deal may remove a cheap listing. Keep historical references separate
+    -- from the listing floor so the caller can evaluate the remaining market.
+    local saleReference=skipObservation and minValid(recent,market,region)
+    if saleReference and C.db.settings.usePersonalSales and personal and personal.usable then
+        saleReference=math.min(saleReference,personal.median)
+    end
     local net=resale and math.floor(resale*(1-C.db.settings.ahCut/100)) or nil
-    return { minbuyout=fresh and provider or buy or provider,recent=recent,resale=resale,net=net,
+    return { saleReference=saleReference, listingFloor=minValid(buy,fresh and provider), minbuyout=fresh and provider or buy or provider,recent=recent,resale=resale,net=net,
         day=day or observed,samples=day and n or (observed and obsCount or math.max(n or 0,obsCount or 0)),
         verifiedDay=day~=nil, verified=fresh==true, stamp=stamp,
         providerNet=fresh and math.floor(provider*(1-C.db.settings.ahCut/100)) or nil,

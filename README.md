@@ -62,13 +62,12 @@ python tools/install.py --game-folder "C:\Path\To\WoW\_forever_"
 
 ## In-game usage
 
-- Run `/tsmfc` or click the minimap coin icon to open the interface.
-- **Inventory**: search carried items, filter by recommendation, quality, category or binding, sort columns, inspect expiry rounds and estimated actionable totals. Hold items without actionable estimates are not counted as proceeds.
-- **Deals**: capture already-loaded AH item/commodity search results and analyze qualifying purchases.
-- **Market**: inspect data source status, snapshot freshness and accounting availability.
-- **Settings**: control tooltip visibility, AH commission, alternative-sale margins, expiry weights, stale data, price-dip thresholds and own sales history.
-- **Deal Rules**: set maximum cost, minimum profit and ROI, demand threshold, listing reserve, DE discount and commodity quantity limit.
-- Hover an ordinary item in your bags to see the Companion section in the tooltip.
+- Run `/tsmfc` or click the minimap coin. Drag the coin to move it. Use `/tsmfc resetminimap` to restore its position.
+- **Inventory** shows what to do with each item and the estimated total for its stack. Search your bags or filter by action. Higher estimates appear first.
+- **Market** shows what you received after AH fees, how many items you sold and estimated profit on tracked purchases over 30 days. Open **Details** for data sources.
+- **Deals** checks existing AH search results for offers that meet your rules. Turn on **Show uncertain deals** to see lower-confidence estimates.
+- **Settings** manages selling profiles, tooltip display and price settings. Open **Deal rules** there to adjust budget, profit and other deal requirements.
+- Hover an item to see its realistic sell price and recommendation. Hold Shift for the reason and any relevant history.
 - Run `/tsmfc refresh` to refresh carried inventory and the saved ledger.
 
 ### Selling profiles
@@ -98,11 +97,11 @@ After at least three recorded AH sale transactions for the exact item, the media
 
 ### Adaptive selling intelligence
 
-The optional adaptive recommendation factor uses grouped personal sale and expiry events over the configured own-sale history window. Events within one hour are grouped separately by outcome. At least five events are required; the factor is shrunk toward neutral and bounded to 65–115% of the AH decision score. It never raises the displayed resale estimate. Shift tooltips show counts, evidence level and the factor. This is a heuristic outcome proxy, not a calibrated auction success probability. Disable it in Settings. Missing ledger data leaves the original recommendation unchanged.
+The optional adaptive recommendation factor uses grouped personal sale and expiry events over the configured own-sale history window. Events within one hour are grouped separately by outcome. At least five events are required; the factor is shrunk toward neutral and bounded to 65–115% of the AH decision score. It never raises the displayed resale estimate. Shift tooltips show the percentage adjustment when your sales and expiries affect the AH score. This is a heuristic outcome proxy, not a calibrated auction success probability. Disable it in Settings. Missing ledger data leaves the original recommendation unchanged.
 
 ### Market and sniper intelligence
 
-Expanded item tooltips show verified provider snapshot price change, range relative to median, low/high and observed price dips when sufficient recent samples exist. Deal hover details include evidence tier, competing price, observed offer rows, regional sale rate and own realized median where available. Evidence tiers describe data quality, not guaranteed profit. Range relative to median is a descriptive spread, not statistical volatility. No purchase-to-sale matching is performed.
+Shift tooltips show observed 24-hour price changes when enough verified snapshots are available. Deal hover details include evidence tier, competing price, offer count and regional sale rate where available.
 
 ### Deal Finder
 
@@ -119,7 +118,7 @@ The panel shows the proposed quantity, total purchase cost, estimated net profit
 | Route | Calculation and safeguards |
 | --- | --- |
 | Vendor | NPC merchant value for the proposed units minus the actual search-result buyout. No AH cut is charged on merchant proceeds. |
-| AH | Resale is capped by the conservative market estimate and the lowest remaining competing offer; deduct AH commission and an additional configurable listing reserve. A qualified candidate requires a complete result, recent timestamped provider pricing and sufficient regional sale rate. Missing evidence is Review or excluded. |
+| AH | Resale is capped by the conservative market estimate and the lowest remaining competing offer; deduct AH commission and an additional configurable listing reserve. A qualified candidate requires a complete result, recent timestamped provider pricing and sufficient regional sale rate. If the purchase would remove the cheapest listing, a complete search can use historical prices capped by remaining competition. This estimate always requires review. Missing evidence is Review or excluded. |
 | Disenchant | Estimate conservative materials using the trusted TSM destroy source, then subtract a configurable DE risk discount, AH commission and reserve. Always marked Review because disenchant eligibility, material yields and sale prices are uncertain. |
 
 Default deal rules: at least 1 silver net profit and 20% ROI; no more than 10 gold per proposed purchase; minimum 10% regional sale rate; 5% reserve after AH commission; 25% DE haircut; at most 20 commodity units. These are configurable screening thresholds, not guarantees. A commodity result is priced per unit, whereas an ordinary Forever item search result's quantity can count matching auctions: one ordinary buyout purchases one item. Own/unknown-ownership results are excluded, and remaining cheap quantity prevents an inflated flip estimate.

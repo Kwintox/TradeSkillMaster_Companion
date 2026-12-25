@@ -116,10 +116,16 @@ function D.evaluate(offer,info,price,competition,full,s,deGross)
     if not info.questOnly and type(info.quality)=="number" and info.bound==false and C.validPrice(price.resale) and C.validPrice(competition) then
         local rate=price.rate
         if type(rate)~="number" or rate*100>=s.dealMinSaleRate then
-            local base=math.min(price.resale,competition)
+            local unit=offer.cost/offer.qty
+            local removedFloor=full and price.listingFloor==unit and price.resale==unit
+                and C.validPrice(price.saleReference) and competition>unit
+            local base=math.min(removedFloor and price.saleReference or price.resale,competition)
             local reason="Capped by buyout, competition and available sale data"
             local review=not price.verified or not full or type(rate)~="number"
-            if not full then reason="Search incomplete; competition not fully known"
+            if removedFloor then
+                review=true
+                reason="Estimate after the cheapest listing is gone"
+            elseif not full then reason="Search incomplete; competition not fully known"
             elseif not price.verified then reason="Provider price age unverified"
             elseif type(rate)~="number" then reason="Sale rate unavailable" end
             candidate(out,"AH",offer,net(base*offer.qty,s),review,reason,s)
