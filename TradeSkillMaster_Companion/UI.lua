@@ -334,14 +334,38 @@ function U.updateMinimap()
     if not Minimap then return end
     if not U.minimap then
         local b=CreateFrame("Button","TSMCompanionMinimapButton",Minimap)
-        b:SetSize(30,30);b:SetFrameStrata("MEDIUM");b:SetPoint("TOPRIGHT",Minimap,"TOPRIGHT",0,-16)
-        local icon=b:CreateTexture(nil,"ARTWORK");icon:SetAllPoints();icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+        b:SetSize(24,24);b:SetFrameStrata("MEDIUM");b:SetPoint("TOPRIGHT",Minimap,"TOPRIGHT",0,-16)
+        local icon=b:CreateTexture(nil,"ARTWORK")
+        icon:SetSize(18,18);icon:SetPoint("CENTER");icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+        local mask=b:CreateMaskTexture()
+        mask:SetAllPoints(icon);mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
+        icon:AddMaskTexture(mask)
+        local border=b:CreateTexture(nil,"OVERLAY")
+        border:SetSize(42,42);border:SetPoint("TOPLEFT",b,"TOPLEFT",0,0)
+        border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
         b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
         b:SetScript("OnClick",function() U.toggle() end)
         b:SetScript("OnEnter",function(self) GameTooltip:SetOwner(self,"ANCHOR_LEFT");GameTooltip:SetText("TSM Forever Companion");GameTooltip:Show() end)
-        b:SetScript("OnLeave",function() GameTooltip:Hide() end);U.minimap=b
+        b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        U.minimap=b
+        local watcher=CreateFrame("Frame",nil,Minimap)
+        local elapsed,grace=0,0
+        watcher:SetScript("OnUpdate",function(_,dt)
+            elapsed=elapsed+dt
+            if elapsed<.05 then return end
+            if not C.db.settings.minimap then b:Hide();grace=0
+            elseif Minimap:IsMouseOver() or (b:IsShown() and b:IsMouseOver()) then
+                grace=.25;b:Show()
+            else
+                grace=math.max(0,grace-elapsed)
+                if grace==0 then b:Hide() end
+            end
+            elapsed=0
+        end)
+        b:Hide()
     end
-    if C.db.settings.minimap then U.minimap:Show() else U.minimap:Hide() end
+    if not C.db.settings.minimap then U.minimap:Hide()
+    elseif Minimap:IsMouseOver() then U.minimap:Show() end
 end
 function U.registerNative()
     if not Settings or not Settings.RegisterCanvasLayoutCategory or not Settings.RegisterAddOnCategory then return end
