@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3-alpha
+
+- Hide confirmed unsellable zero-value items from inventory rows and totals, including quest items.
+- Preserve potentially tradable or disenchantable items and incomplete item data.
+
 ## 0.2.2-alpha
 
 - Compact tooltips with Realistic sell price and Recommendation; hold Shift for details.
