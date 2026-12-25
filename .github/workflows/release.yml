@@ -25,16 +25,20 @@ jobs:
       - run: lua5.1 tests/test.lua
       - run: python3 -m unittest discover -s tests -v
       - run: python3 tools/package.py
-      - name: Publish archive
+      - name: Publish archive and WowUp metadata
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           version="$(python3 tools/package.py --version)"
+          title="$(python3 tools/package.py --title)"
           tag="v$version"
-          asset="dist/TradeSkillMaster_Companion-v$version-forever.zip"
+          filename="$(python3 tools/package.py --asset-name)"
+          asset="dist/$filename"
           test -f "$asset"
+          test -f dist/release.json
+          test -f dist/release-notes.md
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; bump the TOC version for a new release."
             exit 0
@@ -43,4 +47,18 @@ jobs:
           if [[ "$version" == *-* ]]; then
             flags+=(--prerelease --latest=false)
           fi
-          gh release create "$tag" "$asset" --target "$GITHUB_SHA" --title "TSM Forever Companion $version" --generate-notes "${flags[@]}"
+          gh release create "$tag" "$asset#$title $version (WoW Forever)" "dist/release.json#Addon manager metadata" \
+            --target "$GITHUB_SHA" --title "$title $version" --notes-file dist/release-notes.md "${flags[@]}"
+          gh release view "$tag" --json assets,name,tagName,isPrerelease > dist/published-release.json
+          python3 - "$filename" "$tag" "$title $version" <<'PY'
+          import json, sys
+          from pathlib import Path
+          filename, tag, title = sys.argv[1:]
+          result = json.loads(Path("dist/published-release.json").read_text())
+          assert result["tagName"] == tag, "Unexpected release tag"
+          assert result["name"] == title, "Unexpected release title"
+          assets = {asset["name"] for asset in result["assets"]}
+          assert assets == {filename, "release.json"}, f"Unexpected release assets: {assets}"
+          assert result["isPrerelease"] == ("-" in tag), "Unexpected release channel"
+          print(f"Verified published release: {title}; assets: {filename}, release.json")
+          PY

@@ -1,4 +1,5 @@
 """Ensure manager releases and external data are isolated from private files."""
+import json
 import shutil
 import sys
 import tempfile
@@ -21,6 +22,7 @@ class ReleaseTests(unittest.TestCase):
             root=Path(tmp)
             shutil.copytree(ROOT/package.ADDON,root/package.ADDON)
             shutil.copyfile(ROOT/"LICENSE",root/"LICENSE")
+            shutil.copyfile(ROOT/"CHANGELOG.md",root/"CHANGELOG.md")
             # Deliberately create a private-looking synthetic file; verify no
             # arbitrary files are included by the packager.
             (root/package.ADDON/"PrivateSettings.lua").write_text("-- synthetic private data")
@@ -28,13 +30,41 @@ class ReleaseTests(unittest.TestCase):
             (root/"tools").mkdir()
             (root/"tools"/"helper.py").write_text("# not a runtime file")
             z=package.package(root=root)
-            self.assertTrue(z.name.endswith("-forever.zip"))
+            self.assertEqual(z.name,package.asset_name(root/package.ADDON))
+            metadata=json.loads((z.parent/"release.json").read_text())
+            fields=package.toc_fields(root/package.ADDON)
+            self.assertEqual(metadata,{"releases":[{
+                "name":fields["Title"],"version":fields["Version"],"filename":z.name,
+                "nolib":False,"metadata":[{"flavor":"forever","interface":16001}],
+            }]})
+            self.assertIn(fields["Version"],(z.parent/"release-notes.md").read_text())
             with ZipFile(z) as archive:
                 self.assertEqual(set(archive.namelist()),
                     {f"{package.ADDON}/{n}" for n in package.RUNTIME+("LICENSE",)})
                 self.assertIsNone(archive.testzip())
                 self.assertEqual(archive.read(f"{package.ADDON}/MarketFeed.lua"),
                     (ROOT/package.ADDON/"MarketFeed.lua").read_bytes())
+
+
+    def test_release_metadata_matches_packaged_toc(self):
+        fields=package.toc_fields()
+        self.assertEqual(fields["Title"],"TSM Forever Companion")
+        self.assertEqual(fields["Author"],"Kwintox")
+        self.assertEqual(fields["Interface"],"16001")
+        self.assertEqual(fields["X-License"],"MIT")
+        self.assertEqual(fields["X-Website"],package.REPOSITORY)
+        self.assertEqual(package.asset_name(),f'{fields["Version"]}-forever.zip')
+        self.assertEqual(fields["IconTexture"],chr(92).join(["Interface","Icons","INV_Misc_Coin_01"]))
+        self.assertIn(f'"{fields["Version"]}"',(ROOT/package.ADDON/"Core.lua").read_text())
+
+    def test_wrong_game_metadata_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source=Path(tmp)/package.ADDON
+            shutil.copytree(ROOT/package.ADDON,source)
+            toc=source/package.TOC
+            toc.write_text(toc.read_text().replace("Interface: 16001","Interface: 11509"))
+            with self.assertRaises(ValueError):
+                package.toc_fields(source)
 
     def test_generated_feed_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

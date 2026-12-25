@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1-alpha
+
+- Publish a separate BigWigs-compatible release.json asset for WowUp and other compatible addon managers.
+- Use a compact version-first Forever ZIP filename, a branded release/asset label and consistent version metadata.
+- Add website, MIT license, category and improved description to the addon TOC.
+- Generate release notes from the version-specific changelog and verify the published asset names.
+- Packaging-only update; existing Companion features, addon folder and SavedVariables are unchanged.
+
 ## 0.2.0-alpha
 
 - Add Deal Finder for existing AH item and commodity search results: vendor profit, capped AH resale and review-only disenchant estimates.

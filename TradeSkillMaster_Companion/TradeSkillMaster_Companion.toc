@@ -1,8 +1,11 @@
 ## Interface: 16001
 ## Title: TSM Forever Companion
-## Notes: Independent market insights, item recommendations and inventory overview.
+## Notes: Independent TradeSkillMaster companion for WoW Forever. Realistic market prices, item recommendations, Deal Finder and inventory analysis.
 ## Author: Kwintox
-## Version: 0.2.0-alpha
+## X-Category: Auction/Economy
+## X-License: MIT
+## X-Website: https://github.com/Kwintox/TradeSkillMaster_Companion
+## Version: 0.2.1-alpha
 ## SavedVariables: TSMCompanionDB
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper, TradeSkillMaster_Companion_Data
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01

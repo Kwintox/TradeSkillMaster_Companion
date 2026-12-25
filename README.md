@@ -42,11 +42,13 @@ Requirements: World of Warcraft Forever, TradeSkillMaster, and an addon manager 
 3. Install TSM Forever Companion. This project publishes alpha builds as prereleases; use WowUp's **Alpha** addon channel when available. If the manager does not offer a prerelease on first installation, use the manual release ZIP below for that build.
 4. Enable TSM Forever Companion in the game's AddOns list and enter `/tsmfc`.
 
-GitHub releases use a ZIP ending in `-forever.zip`, with the addon folder at the archive root and the Forever-specific interface version in its TOC. Future releases can be managed using the repository URL rather than a fixed ZIP URL. See [WowUp's GitHub install guidance](https://wowup.io/guide/get-addons/overview).
+GitHub releases use a compact `<version>-forever.zip` asset and a separate BigWigs-compatible `release.json` asset with the explicit Forever flavor and interface `16001`. The archive contains only the addon folder at its root, including the complete title, author, version, website, category and license in its TOC. The GitHub release and ZIP display label are branded **TSM Forever Companion**.
+
+Future releases can be managed using the repository URL rather than a fixed ZIP URL. The direct GitHub provider in WowUp uses the repository name for the addon listing and may show the ZIP filename as its version. The compact filename reduces that display to the release version plus the Forever suffix; the in-game TOC title remains TSM Forever Companion. See [WowUp's GitHub install guidance](https://wowup.io/guide/get-addons/overview).
 
 ### Manual installation
 
-1. Download the `TradeSkillMaster_Companion-v<version>-forever.zip` asset from [Releases](https://github.com/Kwintox/TradeSkillMaster_Companion/releases), not GitHub's automatically generated source archive.
+1. Download the `<version>-forever.zip` asset from [Releases](https://github.com/Kwintox/TradeSkillMaster_Companion/releases), not GitHub's automatically generated source archive.
 2. Close WoW. Extract the archive into your Forever installation's `Interface/AddOns` directory. The resulting path must be `Interface/AddOns/TradeSkillMaster_Companion/TradeSkillMaster_Companion.toc`.
 3. Start WoW and enable the addon.
 
@@ -170,7 +172,7 @@ python -m unittest discover -s tests -v
 python tools/package.py
 ```
 
-The ZIP is produced in `dist/`. Every new version on `main` is checked and published by the release workflow, provided GitHub Actions is enabled. Version suffixes such as `-alpha` produce prereleases. See [CHANGELOG.md](CHANGELOG.md).
+The ZIP, separate `release.json` metadata and generated release notes are produced in `dist/`. Every new version on `main` is checked and published by the release workflow, provided GitHub Actions is enabled. Version suffixes such as `-alpha` produce prereleases. See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

@@ -1,5 +1,6 @@
-"""Build the manager-ready Forever ZIP from the exact runtime allowlist."""
+"""Build manager-ready Forever release assets from the explicit runtime allowlist."""
 import argparse
+import json
 import re
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -12,6 +13,8 @@ RUNTIME=(
     "Market.lua", "Recommendation.lua", "Deals.lua", "Inventory.lua", "UI.lua",
     "Tooltip.lua", "Events.lua",
 )
+FOREVER_INTERFACE=16001
+REPOSITORY="https://github.com/Kwintox/TradeSkillMaster_Companion"
 
 def runtime_files(source):
     paths=[source/name for name in RUNTIME]
@@ -26,32 +29,111 @@ def runtime_files(source):
         raise ValueError("TOC runtime files differ from the audited package allowlist.")
     return paths
 
-def version(source=ROOT/ADDON):
-    match=re.search(r"^## Version:\s*([0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?)\s*$",
-                    (source/TOC).read_text(encoding="utf-8"),re.M)
-    if not match:
+def toc_fields(source=ROOT/ADDON):
+    fields={}
+    for line in (source/TOC).read_text(encoding="utf-8").splitlines():
+        match=re.fullmatch(r"##\s+([^:]+):\s*(.*?)\s*",line)
+        if match:
+            name,value=match.groups()
+            if name in fields:
+                raise ValueError(f"Duplicate TOC metadata: {name}")
+            fields[name]=value
+    for name in ("Title","Version","Author","Notes","Interface","X-Website","X-License","X-Category"):
+        if not fields.get(name):
+            raise ValueError(f"Missing TOC metadata: {name}")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?",fields["Version"]):
         raise ValueError("TOC must have a valid semantic version.")
-    return match.group(1)
+    if fields["Interface"]!=str(FOREVER_INTERFACE):
+        raise ValueError("This package supports only WoW Forever interface 16001.")
+    if fields["X-Website"]!=REPOSITORY:
+        raise ValueError("TOC website must match the published repository.")
+    if fields["X-License"]!="MIT":
+        raise ValueError("TOC license must match the distributed MIT license.")
+    return fields
+
+def version(source=ROOT/ADDON):
+    return toc_fields(source)["Version"]
+
+def asset_name(source=ROOT/ADDON):
+    # The direct WowUp GitHub provider displays the asset filename as its
+    # version string. Keep it short; the release/asset label supplies the title.
+    return f"{version(source)}-forever.zip"
+
+def release_metadata(fields,filename):
+    # BigWigs packager-compatible release.json, a separate GitHub release asset.
+    return {"releases":[{
+        "name":fields["Title"],
+        "version":fields["Version"],
+        "filename":filename,
+        "nolib":False,
+        "metadata":[{"flavor":"forever","interface":FOREVER_INTERFACE}],
+    }]}
+
+def release_notes(root,fields):
+    changelog=(root/"CHANGELOG.md").read_text(encoding="utf-8")
+    heading=r"^## "+re.escape(fields["Version"])+r"\s*$"
+    match=re.search(heading,changelog,re.M)
+    if not match:
+        raise ValueError("CHANGELOG.md must include the release version.")
+    rest=changelog[match.end():]
+    next_heading=re.search(r"^## ",rest,re.M)
+    changes=rest[:next_heading.start()].strip() if next_heading else rest.strip()
+    if not changes:
+        raise ValueError("Release changelog section is empty.")
+    channel="Alpha prerelease" if "-alpha" in fields["Version"] else (
+        "Prerelease" if "-" in fields["Version"] else "Release")
+    return (
+        f"**{fields['Notes']}**\n\n"
+        f"- **Game:** World of Warcraft Forever 1.60.1 (interface {FOREVER_INTERFACE})\n"
+        f"- **Version:** {fields['Version']} ({channel})\n"
+        f"- **Author:** {fields['Author']}\n"
+        f"- **License:** {fields['X-License']}\n\n"
+        "### Changes\n\n"+changes+"\n\n"
+        "### Installation\n\n"
+        f"In WowUp, select WoW Forever and use **Install from URL**: {fields['X-Website']}. "
+        "Enable the prerelease channel when needed. For manual installation, use the ZIP asset "
+        "rather than the automatically generated source archive. The separate release.json asset "
+        "is for addon-manager discovery.\n"
+    )
 
 def package(output=None, root=ROOT):
     source=root/ADDON
     paths=runtime_files(source)
-    output=output or (root/"dist"/f"{ADDON}-v{version(source)}-forever.zip")
+    fields=toc_fields(source)
+    notes=release_notes(root,fields)
+    output=output or (root/"dist"/asset_name(source))
+    if not output.name.endswith("-forever.zip"):
+        raise ValueError("The release ZIP must end in -forever.zip for legacy manager detection.")
     output.parent.mkdir(parents=True,exist_ok=True)
+    license_file=root/"LICENSE"
+    if not license_file.is_file() or license_file.is_symlink():
+        raise ValueError("The MIT license must be included in the release.")
     with ZipFile(output,"w",compression=ZIP_DEFLATED) as z:
         for path in paths:
             z.write(path,f"{ADDON}/{path.name}")
-        license_file=root/"LICENSE"
-        if license_file.is_file() and not license_file.is_symlink():
-            z.write(license_file,f"{ADDON}/LICENSE")
+        z.write(license_file,f"{ADDON}/LICENSE")
     with ZipFile(output) as z:
         if z.testzip() is not None:
             raise ValueError("Invalid archive.")
+        expected={f"{ADDON}/{name}" for name in RUNTIME+("LICENSE",)}
+        if set(z.namelist())!=expected:
+            raise ValueError("Unexpected release archive contents.")
+        if z.read(f"{ADDON}/{TOC}")!=(source/TOC).read_bytes():
+            raise ValueError("Packaged TOC differs from source metadata.")
+    meta=release_metadata(fields,output.name)
+    (output.parent/"release.json").write_text(json.dumps(meta,indent=2)+"\n",encoding="utf-8")
+    (output.parent/"release-notes.md").write_text(notes,encoding="utf-8")
     return output
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
+    flags=p.add_mutually_exclusive_group()
+    flags.add_argument("--version",action="store_true",help="Print the TOC version only.")
+    flags.add_argument("--asset-name",action="store_true",help="Print the expected ZIP asset filename.")
+    flags.add_argument("--title",action="store_true",help="Print the TOC display title.")
     p.add_argument("--output",type=Path)
-    p.add_argument("--version",action="store_true",help="Print the TOC version only.")
     args=p.parse_args()
-    print(version() if args.version else package(args.output))
+    if args.version: print(version())
+    elif args.asset_name: print(asset_name())
+    elif args.title: print(toc_fields()["Title"])
+    else: print(package(args.output))
