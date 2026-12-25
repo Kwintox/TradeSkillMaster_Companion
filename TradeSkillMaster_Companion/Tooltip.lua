@@ -52,6 +52,12 @@ function C.installTooltip()
                 if p.personalApplied then tip:AddLine("Resale capped by actual sales",.32,.87,.64)
                 elseif not p.personal.usable then tip:AddLine("Too few sales to cap resale",.65,.68,.73) end
             end
+            if r.adaptive then
+                local a=r.adaptive
+                tip:AddDoubleLine("Own sale / expiry events",a.sold.." / "..a.expired,.72,.77,.83,1,1,1)
+                tip:AddDoubleLine("Personal evidence",a.confidence,.72,.77,.83,1,1,1)
+                if s.useAdaptiveSales then tip:AddDoubleLine("Personal AH score factor",math.floor(a.factor*100+.5).."%",.72,.77,.83,1,1,1) end
+            end
             if not p.verified then tip:AddLine("Provider price age unverified",.98,.72,.31) end
         end
         if s.showVendor then money("Merchant value",r.vendor) end
