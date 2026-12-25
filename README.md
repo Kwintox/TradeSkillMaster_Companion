@@ -100,6 +100,10 @@ After at least three recorded AH sale transactions for the exact item, the media
 
 The optional adaptive recommendation factor uses grouped personal sale and expiry events over the configured own-sale history window. Events within one hour are grouped separately by outcome. At least five events are required; the factor is shrunk toward neutral and bounded to 65–115% of the AH decision score. It never raises the displayed resale estimate. Shift tooltips show counts, evidence level and the factor. This is a heuristic outcome proxy, not a calibrated auction success probability. Disable it in Settings. Missing ledger data leaves the original recommendation unchanged.
 
+### Market and sniper intelligence
+
+Expanded item tooltips show verified provider snapshot price change, range relative to median, low/high and observed price dips when sufficient recent samples exist. Deal hover details include evidence tier, competing price, observed offer rows, regional sale rate and own realized median where available. Evidence tiers describe data quality, not guaranteed profit. Range relative to median is a descriptive spread, not statistical volatility. No purchase-to-sale matching is performed.
+
 ### Deal Finder
 
 Open the Auction House and use `/tsmfc deals`:
