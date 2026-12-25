@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0-alpha
+
+- Adapt AH recommendation scoring to personal sale and expiry outcomes with bounded influence and minimum evidence.
+- Show evidence and outcome counts in expanded tooltips; add opt-out setting.
+
 ## 0.4.0-alpha
 
 - Expand inventory dashboard with search, sortable columns, category, quality and binding filters, expiry rounds and actionable value totals.
