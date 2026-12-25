@@ -136,7 +136,12 @@ local function market(parent)
     local ledgerText=text(parent,"GameFontHighlight","",0,-188,650)
     local deText=text(parent,"GameFontHighlight","",0,-216,650)
     U.personalStatus=text(parent,"GameFontHighlight","",0,-244,650)
-    text(parent,"GameFontHighlightSmall","The Companion never changes TSM source code or creates, cancels, sells or disenchants items. The installation guide describes the optional local collector.",0,-282,650)
+    local profitTitle=text(parent,"GameFontNormal","Transaction analytics (30 days)",0,-278,650)
+    local proceeds=text(parent,"GameFontHighlight","",0,-304,650)
+    local profit=text(parent,"GameFontHighlight","",0,-328,650)
+    local coverage=text(parent,"GameFontHighlightSmall","",0,-352,650)
+    text(parent,"GameFontHighlightSmall","FIFO estimate from up to 180 days of saved AH purchases; farmed or older stock may be unmatched. Excludes deposits and other costs.",0,-376,650)
+    button(parent,"Refresh ledger",0,-416,130,function() C.ledger.refresh();U.refreshMarket() end)
     U.refreshMarket=function()
         local _,key=C.realm()
         local feed=C.feed and C.feed.realms and C.feed.realms[key]
@@ -152,6 +157,11 @@ local function market(parent)
         ledgerText:SetText("Accounting: "..C.ledger.status)
         deText:SetText("Disenchant pricing: "..(C.bridge.destroyTrusted() and "conservative TSM source detected" or "unverified; DE recommendations restricted"))
         U.personalStatus:SetText("Own AH sale prices: "..(C.ledger.priceReady and "saved ledger available" or "unavailable"))
+        local p=C.ledger.profit
+        local function signed(v) return (v<0 and "-" or "")..C.money(math.abs(v)) end
+        proceeds:SetText(p and ("Recorded gross sales: "..C.money(p.gross).." | Est. net: "..C.money(p.net)) or "Purchase/sale ledger unavailable")
+        profit:SetText(p and p.matched>0 and ("Matched estimated profit: "..signed(p.profit).." | Cost: "..C.money(p.cost)) or "Matched profit unavailable")
+        coverage:SetText(p and (p.matched.." matched units | "..p.unmatched.." unmatched units (unknown cost)") or "")
     end
     U.refreshMarket()
 end
