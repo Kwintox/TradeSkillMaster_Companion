@@ -96,6 +96,10 @@ The tooltip shows the quantity-weighted median price of your own recorded AH sal
 
 After at least three recorded AH sale transactions for the exact item, the median can **lower**, but never raise, the existing conservative resale estimate. Disable the cap in Settings if the market has changed. This does not change TSM's market value or operations. If expiry records are unavailable, valid sale-price records may still be used. No buyer or character names are retained by the Companion.
 
+### Adaptive selling intelligence
+
+The optional adaptive recommendation factor uses grouped personal sale and expiry events over the configured own-sale history window. Events within one hour are grouped separately by outcome. At least five events are required; the factor is shrunk toward neutral and bounded to 65–115% of the AH decision score. It never raises the displayed resale estimate. Shift tooltips show counts, evidence level and the factor. This is a heuristic outcome proxy, not a calibrated auction success probability. Disable it in Settings. Missing ledger data leaves the original recommendation unchanged.
+
 ### Deal Finder
 
 Open the Auction House and use `/tsmfc deals`:
