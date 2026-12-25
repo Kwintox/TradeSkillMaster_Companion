@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2-beta
+
+- Show estimated stack values for Hold items when an AH or vendor price is available. The Ready to sell total excludes Hold items.
+
 ## 0.9.1-beta
 
 - Simplify Inventory to a search, one action filter and a list ordered by estimated proceeds.

@@ -281,18 +281,29 @@ local previousRefresh=C.inventory.refresh
 C.inventory.refresh=function()
     C.inventory.rows={
         {link="item:1",name="Copper",quantity=3,estimated=100,action="AH"},
-        {link="item:2",name="Hide",quantity=1,estimated=400,action="Vendor"}
+        {link="item:2",name="Hide",quantity=1,estimated=400,action="Vendor"},
+        {link="item:3",name="Silk Cloth",quantity=2,price={net=275},vendor=50,action="Hold",bound=false},
+        {link="item:4",name="Plans",quantity=1,action="Hold"}
     }
 end
 C.ui.refreshInventory(true)
-local copper,hide,filter
+local copper,hide,silk,unknown,filter,summary
 for _,w in ipairs(widgets) do
     if rawget(w,"link")=="item:1" then copper=w end
     if rawget(w,"link")=="item:2" then hide=w end
+    if rawget(w,"link")=="item:3" then silk=w end
+    if rawget(w,"link")=="item:4" then unknown=w end
+    local label=rawget(w,"label")
+    if type(label)=="string" and label:find("^Ready to sell") then summary=w end
     if not filter and rawget(w,"label")=="Vendor" and w.scripts.OnClick then filter=w end
 end
-eq(hide.point[5],0,"highest estimated proceeds first")
-eq(copper.point[5],-29,"lower estimated proceeds second")
+eq(silk.point[5],0,"sort Hold using displayed stack value")
+eq(silk.value:GetText(),"5s 50c","show net AH estimate for Hold stack")
+eq(silk.action:GetText(),"Hold","visible estimate does not change recommendation")
+eq(hide.point[5],-29,"sort lower estimated proceeds second")
+eq(copper.point[5],-58,"sort lower estimated proceeds third")
+eq(unknown.value:GetText(),"—","missing estimate stays unknown")
+eq(summary:GetText(),"Ready to sell  |cffffffff7s 00c|r","summary excludes Hold estimate")
 filter.scripts.OnClick()
 eq(copper:IsShown(),false,"action filter hides unrelated item")
 C.inventory.refresh=previousRefresh
@@ -357,6 +368,10 @@ eq(table.concat(lines,"|"),"Recommendation","soulbound tooltip omits sale price"
 C.bridge.binding,C.bridge.itemInfo,C.recommend.forItem=beforeBinding,beforeInfo,beforeRecommend
 GameTooltip=nil
 
+local estimate=C.inventory.estimatedTotal
+eq(estimate({action="Hold",bound=true,price={net=275},vendor=50,quantity=4}),200,"bound Hold uses vendor price")
+eq(estimate({action="Hold",bound=false,price={},vendor=50,quantity=4}),200,"no AH pricing falls back to vendor")
+eq(estimate({action="Hold",bound=false,price={},vendor=0,quantity=4}),nil,"zero vendor price is not an estimate")
 local worthless=C.inventory.isWorthless
 eq(worthless({hasNoValue=true,isBound=true},{dataComplete=true,deGear=false}),true,"bound worthless")
 eq(worthless({hasNoValue=true,isBound=false},{dataComplete=true,deGear=false,questOnly=true}),true,"quest worthless")

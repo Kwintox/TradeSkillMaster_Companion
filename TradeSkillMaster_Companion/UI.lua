@@ -157,18 +157,19 @@ local function inventory(parent)
                 pool[index]=row
             end
             row.link=r.link
-            local value=r.estimated and r.estimated*r.quantity
-            total=total+(value or 0)
+            local value=C.inventory.estimatedTotal(r)
+            if r.action~="Hold" then total=total+(value or 0) end
             itemName(row.name,r.name or r.link or "Unknown item")
             row.qty:SetText(r.quantity>1 and "x"..r.quantity or "")
             row.action:SetText(actionLabel[r.action] or "Hold")
             color(row.action,C.colors[r.action] or C.colors.Hold)
             row.value:SetText(value and money(value) or "—")
+            color(row.value,r.action=="Hold" and neutral or {1,1,1})
             row:Show()
         end
         for i=#rows+1,#pool do pool[i]:Hide();pool[i].link=nil end
         empty:SetShown(#rows==0)
-        summary:SetText(total>0 and ("Estimated total  |cffffffff"..money(total).."|r") or "")
+        summary:SetText(total>0 and ("Ready to sell  |cffffffff"..money(total).."|r") or "")
         body:SetHeight(math.max(1,#rows*29))
         scroll:SetVerticalScroll(0)
     end

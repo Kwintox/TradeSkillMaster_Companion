@@ -7,6 +7,15 @@ function I.isWorthless(info, itemInfo)
     local noAH=itemInfo.bound==true or info.isBound==true or itemInfo.questOnly==true
     return noVendor and noAH and itemInfo.dataComplete==true and itemInfo.deGear==false
 end
+-- Hold is advice about timing or risk. It does not erase the item's value.
+function I.estimatedTotal(row)
+    local unit=row.estimated
+    if row.action=="Hold" then
+        local ah=row.bound==false and row.price and row.price.net
+        if C.validPrice(ah) then unit=ah else unit=row.vendor end
+    end
+    if C.validPrice(unit) then return unit*row.quantity end
+end
 function I.select(rows,options)
     local out={}
     local query=(options.query or ""):lower()
@@ -22,7 +31,7 @@ function I.select(rows,options)
         elseif options.sort=="Qty" then return r.quantity
         elseif options.sort=="Expiries" then return r.rounds
         elseif options.sort=="Route" then return r.action
-        else return r.estimated and r.estimated*r.quantity end
+        else return I.estimatedTotal(r) end
     end
     table.sort(out,function(a,b)
         local x,y=key(a),key(b)
@@ -57,7 +66,7 @@ function I.refresh()
     end
     for _,entry in pairs(grouped) do
         local ok,r=pcall(C.recommend.forItem,entry.link,entry.bound)
-        if not ok or type(r)~="table" then r={name=entry.link,action="Hold",reason="Data unavailable"} end
+        if not ok or type(r)~="table" then r={name=entry.meta.name or entry.link,action="Hold",reason="Data unavailable",vendor=entry.meta.vendor} end
         r.quantity=entry.quantity;r.link=entry.link
         r.bound=entry.meta.bound;r.quality=entry.meta.quality;r.classId=entry.meta.classId
         rows[#rows+1]=r
