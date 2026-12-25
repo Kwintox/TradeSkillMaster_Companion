@@ -189,3 +189,7 @@ The ZIP, separate `release.json` metadata and generated release notes are produc
 ## License
 
 [MIT](LICENSE). The license covers this Companion's original code and documentation, not TradeSkillMaster, World of Warcraft or their respective assets.
+
+### Transaction analytics
+
+Market displays recorded 30-day gross AH sales and estimated net proceeds. FIFO matches earlier AH purchases from up to 180 days of saved accounting history by exact item string. Unmatched units have unknown cost and are excluded from matched profit. Mixed farmed/purchased stock cannot be reliably distinguished; matching is an accounting estimate, not proof of provenance. Current configured AH cut is applied retrospectively; deposits, fees beyond that cut, and non-AH transactions are excluded. Missing or invalid purchase/sale exports disable matching.
