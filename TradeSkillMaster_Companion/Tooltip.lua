@@ -58,6 +58,13 @@ function C.installTooltip()
                 tip:AddDoubleLine("Personal evidence",a.confidence,.72,.77,.83,1,1,1)
                 if s.useAdaptiveSales then tip:AddDoubleLine("Personal AH score factor",math.floor(a.factor*100+.5).."%",.72,.77,.83,1,1,1) end
             end
+            if p.trend then
+                tip:AddDoubleLine("24h observed change",string.format("%+.1f%%",p.trend.change),.72,.77,.83,1,1,1)
+                tip:AddDoubleLine("24h range / median",string.format("%.1f%%",p.trend.spread),.72,.77,.83,1,1,1)
+                tip:AddDoubleLine("24h low / high",C.money(p.trend.low).." / "..C.money(p.trend.high),.72,.77,.83,1,1,1)
+                if p.trend.dip>=s.holdDip then tip:AddLine("Recent price below observed median",.98,.72,.31) end
+            end
+            if p.auctionCount then tip:AddDoubleLine("TSM auction count",tostring(p.auctionCount),.72,.77,.83,1,1,1) end
             if not p.verified then tip:AddLine("Provider price age unverified",.98,.72,.31) end
         end
         if s.showVendor then money("Merchant value",r.vendor) end
