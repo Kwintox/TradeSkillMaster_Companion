@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta
+
+- Stabilize quest-only and bound recommendations, inventory filtering and missing-data handling.
+- Avoid unnecessary AH price lookups for bound items; refresh expanded tooltips only on state changes and after combat.
+- Normalize invalid saved profiles and guard read-only settings.
+
 ## 0.7.0-alpha
 
 - Add 30-day transaction analytics and estimated FIFO matched profit in Market.
