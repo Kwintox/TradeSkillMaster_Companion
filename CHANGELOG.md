@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0-alpha
+
+- Expand inventory dashboard with search, sortable columns, category, quality and binding filters, expiry rounds and actionable value totals.
+
 ## 0.3.0-alpha
 
 - Add Quick Sell, Balanced, Maximum Profit and Custom selling profiles in Settings.
