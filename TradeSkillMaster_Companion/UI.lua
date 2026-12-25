@@ -41,40 +41,66 @@ local function inventory(parent)
     local updated=text(parent,"GameFontHighlightSmall","",0,-27,650)
     local summary=text(parent,"GameFontHighlightSmall","",0,-48,650)
     local selected=U.filter
+    local opts={action=selected,sort="Value",ascending=false}
+    local search=CreateFrame("EditBox",nil,parent,"InputBoxTemplate")
+    search:SetSize(150,22);search:SetPoint("TOPLEFT",parent,"TOPLEFT",52,-104);search:SetAutoFocus(false)
+    text(parent,"GameFontHighlightSmall","Search",0,-108,50)
     local refreshRows
     for i,action in ipairs({"All","AH","Disenchant","Vendor","Hold"}) do
         filterButtons[i]=button(parent,action,(i-1)*105,-74,100,function()
-            U.filter=action;selected=action;refreshRows(false)
+            U.filter=action;selected=action;opts.action=action;refreshRows(false)
         end)
     end
     button(parent,"Refresh",580,-74,106,function() refreshRows(true) end)
-    text(parent,"GameFontHighlightSmall","Item",6,-110,278)
-    text(parent,"GameFontHighlightSmall","Qty",299,-110,60)
-    text(parent,"GameFontHighlightSmall","Recommendation",350,-110,130)
-    text(parent,"GameFontHighlightSmall","Est. total",525,-110,120)
+    local function cycle(label,x,w,values,field)
+        local index=1
+        local b
+        b=button(parent,label,x,-103,w,function()
+            index=index%#values+1
+            opts[field]=values[index][2]
+            b:SetText(values[index][1]);refreshRows(false)
+        end)
+    end
+    cycle("Quality: All",210,112,{{"Quality: All"},{"Poor",0},{"Common",1},{"Uncommon",2},{"Rare",3},{"Epic",4},{"Legendary",5}},"quality")
+    cycle("Type: All",325,112,{{"Type: All"},{"Weapons",2},{"Armor",4},{"Consumables",0},{"Trade goods",7},{"Recipes",9},{"Misc",15}},"classId")
+    cycle("Binding: All",440,112,{{"Binding: All"},{"Bound",true},{"Unbound",false}},"bound")
+    local function sortButton(label,x,w,key)
+        button(parent,label,x,-132,w,function()
+            if opts.sort==key then opts.ascending=not opts.ascending
+            else opts.sort=key;opts.ascending=key=="Name" or key=="Route" end
+            refreshRows(false)
+        end)
+    end
+    sortButton("Item",4,235,"Name")
+    sortButton("Qty",242,55,"Qty")
+    sortButton("Route",300,130,"Route")
+    sortButton("Exp.",433,75,"Expiries")
+    sortButton("Est. total",511,125,"Value")
     local scroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT",parent,"TOPLEFT",2,-132);scroll:SetPoint("BOTTOMRIGHT",parent,"BOTTOMRIGHT",-28,5)
+    scroll:SetPoint("TOPLEFT",parent,"TOPLEFT",2,-159);scroll:SetPoint("BOTTOMRIGHT",parent,"BOTTOMRIGHT",-28,5)
     local body=CreateFrame("Frame",nil,scroll);body:SetSize(640,1);scroll:SetScrollChild(body)
     local pool={}
     function refreshRows(reload)
         if reload then C.ledger.refresh();C.inventory.refresh() end
-        local totals=C.inventory.totals;local parts={}
+        local totals=C.inventory.totals;local parts={};local value,unknown=0,0
         for _,act in ipairs(C.actions) do local t=totals[act];if t then
-            parts[#parts+1]=act..": "..t.quantity.." / "..C.money(t.value)
+            parts[#parts+1]=act..": "..C.money(t.value)
+            value=value+t.value;unknown=unknown+t.unknown
         end end
         summary:SetText(table.concat(parts,"   |   "))
-        updated:SetText("Ledger: "..C.ledger.status.." · "..(C.inventory.updated and "bag scan ready" or "waiting for inventory"))
+        updated:SetText("Estimated actionable total: "..C.money(value).." | "..unknown.." units without actionable estimate")
         local index=0
-        for _,r in ipairs(C.inventory.rows) do
+        for _,r in ipairs(C.inventory.select(C.inventory.rows,opts)) do
             if selected=="All" or selected==r.action then
                 index=index+1
                 local row=pool[index]
                 if not row then
                     row=CreateFrame("Button",nil,body);row:SetSize(638,22)
-                    row.name=text(row,"GameFontHighlightSmall","",4,-3,280)
-                    row.qty=text(row,"GameFontHighlightSmall","",296,-3,48)
-                    row.action=text(row,"GameFontHighlightSmall","",348,-3,150)
-                    row.value=text(row,"GameFontHighlightSmall","",523,-3,110)
+                    row.name=text(row,"GameFontHighlightSmall","",4,-3,235)
+                    row.qty=text(row,"GameFontHighlightSmall","",242,-3,55)
+                    row.action=text(row,"GameFontHighlightSmall","",300,-3,130)
+                    row.expiry=text(row,"GameFontHighlightSmall","",433,-3,75)
+                    row.value=text(row,"GameFontHighlightSmall","",511,-3,125)
                     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
                     row:SetScript("OnEnter",function(self)
                         if GameTooltip and self.link then GameTooltip:SetOwner(self,"ANCHOR_RIGHT");GameTooltip:SetHyperlink(self.link);GameTooltip:Show() end
@@ -88,6 +114,7 @@ local function inventory(parent)
                 if #label>44 and not label:find("|H",1,true) then label=label:sub(1,41).."..." end
                 row.name:SetText(label);row.qty:SetText(r.quantity)
                 row.action:SetText(r.action);local color=C.colors[r.action] or C.colors.Hold;row.action:SetTextColor(unpack(color))
+                row.expiry:SetText(r.rounds~=nil and tostring(r.rounds) or "?")
                 row.value:SetText(r.estimated and C.money(r.estimated*r.quantity) or "—")
                 row:Show()
             end
@@ -96,6 +123,7 @@ local function inventory(parent)
         body:SetHeight(math.max(1,index*23));scroll:SetVerticalScroll(0)
         if index==0 then listHeader:SetText("Carried inventory — no matching items") else listHeader:SetText("Carried inventory — "..index.." item types") end
     end
+    search:SetScript("OnTextChanged",function(self) opts.query=self:GetText();refreshRows(false) end)
     U.refreshInventory=refreshRows
     refreshRows(true)
 end
