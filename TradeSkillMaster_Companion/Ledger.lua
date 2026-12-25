@@ -39,7 +39,7 @@ local function parse(text,needed,consume)
     return not first and valid,columns
 end
 function L.refresh()
-    local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.saleRecords={};L.statsCache={};L.adaptiveCache={};L.updated=nil;L.salesReady=false;L.expiryReady=false;L.priceReady=false
+    local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.saleRecords={};L.statsCache={};L.adaptiveCache={};L.profit=nil;L.updated=nil;L.salesReady=false;L.expiryReady=false;L.priceReady=false
     if not realm or type(db)~="table" then L.status="TSM ledger unavailable";return false end
     local prefix="r@"..realm.."@internalData@"
     local now=C.now();local cutoff=now-180*86400;local recent=now-30*86400
@@ -65,6 +65,20 @@ function L.refresh()
             local list=L.expires[item] or {};list[#list+1]=ts;L.expires[item]=list
         end
     end)
+    local transactions={}
+    local function collect(kind)
+        local valid=true
+        local ok=parse(db[prefix..(kind=="buy" and "csvBuys" or "csvSales")],{"itemString","time","source","quantity","price"},function(item,ts,source,row,columns)
+            if source=="Auction" and ts>=cutoff and ts<=now then
+                local qty,price=tonumber(row[columns.quantity]),tonumber(row[columns.price])
+                if qty and qty>=1 and qty<=1000000 and qty==math.floor(qty) and C.validPrice(price) and price<=10^12 then
+                    transactions[#transactions+1]={item=item,time=ts,kind=kind,qty=qty,price=price}
+                else valid=false end
+            end
+        end)
+        return ok and valid
+    end
+    if collect("buy") and collect("sell") then L.profit=L.matchProfit(transactions,recent,C.db.settings.ahCut) end
     L.salesReady=saleOK
     L.expiryReady=expireOK
     L.priceReady=saleOK and priceOK and saleColumns and saleColumns.quantity~=nil and saleColumns.price~=nil or false
@@ -158,5 +172,52 @@ function L.adaptive(item,days)
     local factor=n>=5 and math.max(.65,math.min(1.15,1+(ratio-.5)*.8)) or 1
     local result={sold=sold,expired=expired,confidence=confidence,factor=factor,days=days,events=n}
     L.adaptiveCache[key]={hour=math.floor(now/3600),value=result}
+    return result
+end
+
+-- FIFO accounting estimate, not proof of physical item provenance.
+function L.matchProfit(transactions,cutoff,cut)
+    local list={}
+    for i,r in ipairs(transactions) do list[i]=r end
+    table.sort(list,function(a,b)
+        if a.time~=b.time then return a.time<b.time end
+        if a.kind~=b.kind then return a.kind=="sell" end
+        if a.item~=b.item then return a.item<b.item end
+        if a.price~=b.price then return a.price<b.price end
+        return a.qty<b.qty
+    end)
+    local queues={}
+    local result={gross=0,net=0,matchedNet=0,cost=0,profit=0,matched=0,unmatched=0,items={}}
+    for _,r in ipairs(list) do
+        local q=queues[r.item]
+        if not q then q={head=1,lots={}};queues[r.item]=q end
+        if r.kind=="buy" then q.lots[#q.lots+1]={qty=r.qty,price=r.price,time=r.time}
+        else
+            local left=r.qty
+            local recent=r.time>=cutoff
+            local item=result.items[r.item]
+            if recent then
+                if not item then item={matched=0,unmatched=0,profit=0};result.items[r.item]=item end
+                result.gross=result.gross+r.price*r.qty
+                result.net=result.net+r.price*r.qty*(1-cut/100)
+            end
+            while left>0 and q.head<=#q.lots do
+                local lot=q.lots[q.head]
+                if lot.time>=r.time then break end
+                local qty=math.min(left,lot.qty)
+                left=left-qty;lot.qty=lot.qty-qty
+                if recent then
+                    local cost=qty*lot.price
+                    local proceeds=qty*r.price*(1-cut/100)
+                    result.matched=result.matched+qty;result.cost=result.cost+cost
+                    result.matchedNet=result.matchedNet+proceeds
+                    item.matched=item.matched+qty;item.profit=item.profit+proceeds-cost
+                end
+                if lot.qty==0 then q.head=q.head+1 end
+            end
+            if recent then result.unmatched=result.unmatched+left;item.unmatched=item.unmatched+left end
+        end
+    end
+    result.profit=result.matchedNet-result.cost
     return result
 end
