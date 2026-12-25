@@ -6,7 +6,7 @@ local function expanded() return IsShiftKeyDown and IsShiftKeyDown() or false en
 local function refresh()
     if InCombatLockdown and InCombatLockdown() then return end
     for _,tip in pairs({GameTooltip,ItemRefTooltip}) do
-        if marked[tip] and tip:IsShown() and tip.GetPrimaryTooltipInfo and tip:GetPrimaryTooltipInfo() then
+        if marked[tip] and marked[tip].expanded~=expanded() and tip:IsShown() and tip.GetPrimaryTooltipInfo and tip:GetPrimaryTooltipInfo() then
             local rebuild=tip.RefreshData or tip.RebuildFromTooltipInfo
             if rebuild then pcall(rebuild,tip) end
         end
@@ -25,13 +25,13 @@ function C.installTooltip()
             tip:HookScript("OnTooltipCleared",function(self) marked[self]=nil end)
             hooked[tip]=true
         end
-        if marked[tip]==link then return end
+        if marked[tip] and marked[tip].link==link then return end
         local bound=C.bridge.binding(data)
         local info=C.bridge.itemInfo(link,bound)
         local showAH=info.bound~=true and not info.questOnly
         local ok,r=pcall(C.recommend.forItem,link,bound)
         if not ok or not r then return end
-        marked[tip]=link
+        marked[tip]={link=link,expanded=expanded()}
         local s=C.db.settings;local p=r.price or {}
         tip:AddLine(" ")
         tip:AddLine("TSM Forever Companion",0.32,0.87,0.64)
@@ -80,6 +80,7 @@ function C.installTooltip()
     end)
     local frame=CreateFrame("Frame")
     frame:RegisterEvent("MODIFIER_STATE_CHANGED")
-    frame:SetScript("OnEvent",function(_,_,key) if key=="LSHIFT" or key=="RSHIFT" then refresh() end end)
+    frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+    frame:SetScript("OnEvent",function(_,event,key) if event=="PLAYER_REGEN_ENABLED" or key=="LSHIFT" or key=="RSHIFT" then refresh() end end)
     installed=true;return true
 end
