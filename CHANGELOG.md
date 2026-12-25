@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0-beta
+
+- Recommend Vendor or Disenchant when both the lowest AH listing and TSM's Recent Value fall short after fees and the configured margin.
+- Use stronger recent sale evidence to retain Hold, and show recent AH proceeds after fees in Shift tooltips.
+
 ## 0.12.1-beta
 
 - Correct the provider name and installation link to the forever-db data addon by Fatedfr.

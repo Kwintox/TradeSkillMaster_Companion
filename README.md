@@ -81,9 +81,11 @@ Choose Quick Sell, Balanced, Maximum Profit or Custom in Settings. Presets adjus
 | **AH** | Estimated risk-adjusted auction proceeds exceed the reliable alternatives by the configured margin. |
 | **Disenchant** | Conservatively estimated net materials are worth more than the vendor alternative and discounted AH estimate. |
 | **Vendor** | Immediate merchant value is the most attractive reliable option. |
-| **Hold** | Pricing is incomplete, stale, inconsistent, potentially depressed, or another action is uncertain. |
+| **Hold** | Better recent sale evidence supports waiting, the market quotes disagree, or the addon lacks enough data to recommend a route. |
 
 Realistic resale is the lowest available positive value from current minimum buyout, a recent verified provider minimum, TSM recent value, market value and regional sale average. A minimum-buyout estimate is required. Net resale deducts the configured AH commission. These are estimates, not guaranteed sale prices or profit; deposits, listing fees and future sale timing are not known.
+
+When the lowest listing and TSM's filtered recent price both fall short of the better vendor or disenchant option after fees and the selected AH margin, the Companion can recommend that option even without a verified timestamp. It can still recommend waiting when recent realized sales or verified market observations support a materially higher AH price. TSM's Recent Value and minimum buyout come from the same snapshot. They describe the price comparison, while the optional timestamped snapshots show movement over time.
 
 Default expiry weights are 100%, 90%, 75%, 55%, 35% and 20% for 0, 1, 2, 3, 4 and 5+ expiry rounds. Regional sale rates below 20% and 5% apply additional discounts. Expiries are grouped by a one-hour gap rather than counted as separate stack quantities, and a successful AH sale for the same item on the active realm resets the count. Cancelled auctions and vendor sales do not count as successful AH sales.
 

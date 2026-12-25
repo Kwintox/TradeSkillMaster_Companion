@@ -31,6 +31,22 @@ eq(decide({bound=true,deUnknown=true}),"Hold","unknown DE")
 eq(decide({blocked="TSM minimum"}),"Hold","operation floor")
 eq(decide({rate=0,ah=800}),"Vendor","zero sale rate discounted")
 eq(decide({quality=0,ah=0}),"Vendor","grey merchant")
+eq(decide({vendor=6112,ah=5795,listingNet=5823,recentNet=5833,verified=false}),"Vendor",
+    "cleaver's AH proceeds are below the vendor payout even without a verified timestamp")
+eq(decide({vendor=400,de=700,ah=400,listingNet=650,recentNet=660,verified=false}),"Disenchant",
+    "both listing signals support the higher DE payout")
+eq(decide({vendor=400,ah=450,listingNet=450,recentNet=460,verified=false}),"Vendor",
+    "AH premium smaller than the configured margin favors the vendor")
+eq(decide({vendor=400,ah=365,listingNet=370,recentNet=1200,verified=false}),"Hold",
+    "one cheap listing with a higher recent value is insufficient")
+eq(decide({vendor=400,ah=365,listingNet=370,verified=false}),"Hold",
+    "missing recent price cannot corroborate the cheap listing")
+eq(decide({vendor=400,ah=365,listingNet=370,recentNet=375,ownSaleNet=1000,verified=false}),"Hold",
+    "higher realized sales preserve Hold")
+eq(decide({vendor=400,ah=365,listingNet=370,recentNet=375,ownSaleNet=1000,verified=false,rounds=3}),"Vendor",
+    "repeated expiries stop old sales from prolonging Hold")
+eq(decide({vendor=400,ah=365,listingNet=370,recentNet=375,day=1600,buyout=390,verifiedDay=true}),"Hold",
+    "verified material price dip preserves Hold")
 local function csv(header,rows) return header.."\n"..table.concat(rows,"\n") end
 local prefix="r@Normal@internalData@"
 TradeSkillMasterDB={
@@ -84,6 +100,9 @@ TSM_API={GetCustomPriceValue=function(source) return prices[source] end,
 local m=C.market.get("i:1")
 eq(m.resale,1000,"inflated market cannot inflate resale")
 eq(m.net,950,"commission")
+eq(m.listingNet,950,"lowest AH listing is compared after fees")
+eq(m.recentNet,1425,"filtered recent value is compared after fees")
+
 eq(m.verified,false,"no timestamp means unverified")
 eq(m.samples,1,"first observation")
 now=now+3600

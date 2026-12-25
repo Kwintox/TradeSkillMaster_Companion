@@ -122,11 +122,14 @@ function M.get(item,skipObservation)
     if saleReference and C.db.settings.usePersonalSales and personal and personal.usable then
         saleReference=math.min(saleReference,personal.median)
     end
-    local net=resale and math.floor(resale*(1-C.db.settings.ahCut/100)) or nil
+    local afterCut=1-C.db.settings.ahCut/100
+    local net=resale and math.floor(resale*afterCut) or nil
     return { saleReference=saleReference, listingFloor=minValid(buy,fresh and provider), minbuyout=fresh and provider or buy or provider,recent=recent,resale=resale,net=net,
+        listingNet=C.validPrice(buy) and math.floor(buy*afterCut) or nil,
+        recentNet=C.validPrice(recent) and math.floor(recent*afterCut) or nil,
         day=day or observed,samples=day and n or (observed and obsCount or math.max(n or 0,obsCount or 0)),
         verifiedDay=day~=nil, verified=fresh==true, stamp=stamp,
-        providerNet=fresh and math.floor(provider*(1-C.db.settings.ahCut/100)) or nil,
+        providerNet=fresh and math.floor(provider*afterCut) or nil,
         source=fresh and "Provider snapshot" or "TSM observation (age unknown)", rate=b.regionRate(item),
         trend=trend,auctionCount=count,personal=personal,personalApplied=personalApplied }
 end

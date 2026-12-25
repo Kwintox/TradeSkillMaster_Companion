@@ -75,6 +75,7 @@ function C.installTooltip()
         if showPrice then
             line("Price source",p.personalApplied and "Your recorded sales" or "TSM auction data")
         end
+        if showPrice and r.action~="AH" then money("Recent AH after fees",p.recentNet) end
         if showAH and p.trend then
             local change=p.trend.change
             local rgb=change>0 and { .32,.87,.64 } or change<0 and { 1,.42,.42 } or nil
