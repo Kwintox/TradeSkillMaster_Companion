@@ -1,0 +1,76 @@
+local name, C = ...
+C.name = name
+C.version = "0.1.0-alpha"
+C.defaults = {
+    enabled = true, tooltip = true, showMarket = true, showRecommendation = true,
+    showVendor = true, showDE = true, minimap = true, ahCut = 5,
+    expiryDays = 30, holdDip = 30, minDEMargin = 10, minAHMargin = 10,
+    minExtraCopper = 100, maxPriceAgeHours = 12, allowUnverifiedLiquidation = false,
+    expiryWeights = {100, 90, 75, 55, 35, 20},
+}
+C.actions = {"AH", "Disenchant", "Vendor", "Hold"}
+C.colors = { AH = {0.32,0.87,0.64}, Disenchant = {0.73,0.55,0.95},
+    Vendor = {0.79,0.82,0.87}, Hold = {0.98,0.72,0.31} }
+function C.copy(value)
+    if type(value) ~= "table" then return value end
+    local out = {}; for k,v in pairs(value) do out[k] = C.copy(v) end; return out
+end
+function C.validPrice(v) return type(v)=="number" and v>0 and v<math.huge end
+function C.clamp(v, low, high, default)
+    v=tonumber(v); if not v or v~=v or v==math.huge or v==-math.huge then return default end
+    return math.max(low,math.min(high,v))
+end
+function C.now() return type(GetServerTime)=="function" and GetServerTime() or time() end
+-- Explicit formatting without relying on third-party UI globals.
+function C.money(v)
+    if not C.validPrice(v) then return v==0 and "0c" or "—" end
+    v=math.floor(v); local g=math.floor(v/10000); local s=math.floor(v/100)%100; local c=v%100
+    if g>0 then return string.format("%dg %02ds %02dc",g,s,c) end
+    if s>0 then return string.format("%ds %02dc",s,c) end
+    return string.format("%dc",c)
+end
+function C.realm()
+    local realm=type(GetRealmName)=="function" and GetRealmName() or nil
+    local active=C_GameRules and C_GameRules.IsGameRuleActive
+    local rules=Enum and Enum.GameRule
+    if type(active)=="function" and rules and rules.HardcoreRuleset and rules.RPRuleset and rules.PvPRuleset then
+        local okH,h=pcall(active,rules.HardcoreRuleset)
+        local okR,r=pcall(active,rules.RPRuleset)
+        local okP,p=pcall(active,rules.PvPRuleset)
+        if okH and okR and okP then
+            realm=h and "Hardcore" or (r and p and "Roleplay PvP" or (r and "Roleplay" or (p and "PvP" or "Normal")))
+        end
+    end
+    local faction=type(UnitFactionGroup)=="function" and UnitFactionGroup("player") or nil
+    if not realm or not faction then return nil,nil end
+    return realm, realm.."-"..faction
+end
+function C.loadDB()
+    local db=_G.TSMCompanionDB
+    if type(db)~="table" then db={}; _G.TSMCompanionDB=db end
+    if db.schema and db.schema~=1 then
+        -- Fail read-only with newer schema; do not overwrite unknown data.
+        C.db={schema=1,settings=C.copy(C.defaults),observations={}}; C.readOnly=true; return
+    end
+    db.schema=1
+    if type(db.settings)~="table" then db.settings={} end
+    for k,v in pairs(C.defaults) do if type(db.settings[k])~=type(v) then db.settings[k]=C.copy(v) end end
+    if type(db.observations)~="table" then db.observations={} end
+    C.db=db
+    C.sanitizeSettings()
+end
+function C.sanitizeSettings()
+    local s=C.db.settings
+    for k,r in pairs({ahCut={0,25},expiryDays={1,180},holdDip={5,90},minDEMargin={0,100},minAHMargin={0,100},
+        minExtraCopper={0,10000},maxPriceAgeHours={1,24}}) do
+        s[k]=C.clamp(s[k],r[1],r[2],C.defaults[k])
+    end
+    for i=1,6 do s.expiryWeights[i]=C.clamp(s.expiryWeights[i],0,100,C.defaults.expiryWeights[i]) end
+end
+function C.resetSettings()
+    if C.readOnly then return end
+    C.db.settings=C.copy(C.defaults)
+end
+function C.message(text)
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff53d6adTSM Companion:|r "..tostring(text)) end
+end

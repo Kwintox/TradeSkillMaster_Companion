@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+dist/
+*.zip
+TradeSkillMaster_Companion_MarketCache.json
+*.lua.bak

@@ -1,0 +1,215 @@
+local _, C=...
+local U={page="Inventory",filter="All"};C.ui=U
+local function text(parent,size,value,x,y,width)
+    local f=parent:CreateFontString(nil,"OVERLAY",size or "GameFontNormal")
+    f:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y);if width then f:SetWidth(width) end
+    f:SetJustifyH("LEFT");f:SetText(value or "");return f
+end
+local function button(parent,label,x,y,w,onClick)
+    local b=CreateFrame("Button",nil,parent,"UIPanelButtonTemplate")
+    b:SetSize(w,24);b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y);b:SetText(label);b:SetScript("OnClick",onClick);return b
+end
+local function checkbox(parent,label,x,y,value,callback)
+    local b=CreateFrame("CheckButton",nil,parent,"UICheckButtonTemplate")
+    b:SetSize(22,22);b:SetPoint("TOPLEFT",parent,"TOPLEFT",x,y);b:SetChecked(value)
+    local labelText=b:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    labelText:SetPoint("LEFT",b,"RIGHT",3,0);labelText:SetText(label)
+    b:SetScript("OnClick",function(self) if not C.readOnly then callback(self:GetChecked()==true) end end)
+    return b
+end
+local function edit(parent,label,x,y,value,w)
+    text(parent,"GameFontHighlightSmall",label,x,y)
+    local e=CreateFrame("EditBox",nil,parent,"InputBoxTemplate");e:SetSize(w or 72,22)
+    e:SetPoint("TOPLEFT",parent,"TOPLEFT",x+188,y+5);e:SetAutoFocus(false);e:SetNumeric(false)
+    e:SetText(tostring(value));e:SetScript("OnEscapePressed",function(self)self:ClearFocus()end)
+    e:SetScript("OnEnterPressed",function(self)self:ClearFocus()end);return e
+end
+local function newPage()
+    local frame=CreateFrame("Frame",nil,U.frame)
+    frame:SetPoint("TOPLEFT",U.frame,"TOPLEFT",16,-91)
+    frame:SetPoint("BOTTOMRIGHT",U.frame,"BOTTOMRIGHT",-16,15)
+    return frame
+end
+-- Reuse page frames on reopening. Rebuild only inventory list rows after a refresh.
+local function setHeader()
+    local ready=C.bridge.ready()
+    U.status:SetText(ready and "|cff53d6adTSM API available|r" or "|cffffb54fTSM API unavailable|r")
+end
+local function inventory(parent)
+    local filterButtons={}
+    local listHeader=text(parent,"GameFontNormal","Carried inventory",0,-4,350)
+    local updated=text(parent,"GameFontHighlightSmall","",0,-27,650)
+    local summary=text(parent,"GameFontHighlightSmall","",0,-48,650)
+    local selected=U.filter
+    local refreshRows
+    for i,action in ipairs({"All","AH","Disenchant","Vendor","Hold"}) do
+        filterButtons[i]=button(parent,action,(i-1)*105,-74,100,function()
+            U.filter=action;selected=action;refreshRows(false)
+        end)
+    end
+    button(parent,"Refresh",580,-74,106,function() refreshRows(true) end)
+    text(parent,"GameFontHighlightSmall","Item",6,-110,278)
+    text(parent,"GameFontHighlightSmall","Qty",299,-110,60)
+    text(parent,"GameFontHighlightSmall","Recommendation",350,-110,130)
+    text(parent,"GameFontHighlightSmall","Est. total",525,-110,120)
+    local scroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT",parent,"TOPLEFT",2,-132);scroll:SetPoint("BOTTOMRIGHT",parent,"BOTTOMRIGHT",-28,5)
+    local body=CreateFrame("Frame",nil,scroll);body:SetSize(640,1);scroll:SetScrollChild(body)
+    local pool={}
+    function refreshRows(reload)
+        if reload then C.ledger.refresh();C.inventory.refresh() end
+        local totals=C.inventory.totals;local parts={}
+        for _,act in ipairs(C.actions) do local t=totals[act];if t then
+            parts[#parts+1]=act..": "..t.quantity.." / "..C.money(t.value)
+        end end
+        summary:SetText(table.concat(parts,"   |   "))
+        updated:SetText("Ledger: "..C.ledger.status.." · "..(C.inventory.updated and "bag scan ready" or "waiting for inventory"))
+        local index=0
+        for _,r in ipairs(C.inventory.rows) do
+            if selected=="All" or selected==r.action then
+                index=index+1
+                local row=pool[index]
+                if not row then
+                    row=CreateFrame("Button",nil,body);row:SetSize(638,22)
+                    row.name=text(row,"GameFontHighlightSmall","",4,-3,280)
+                    row.qty=text(row,"GameFontHighlightSmall","",296,-3,48)
+                    row.action=text(row,"GameFontHighlightSmall","",348,-3,150)
+                    row.value=text(row,"GameFontHighlightSmall","",523,-3,110)
+                    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight","ADD")
+                    row:SetScript("OnEnter",function(self)
+                        if GameTooltip and self.link then GameTooltip:SetOwner(self,"ANCHOR_RIGHT");GameTooltip:SetHyperlink(self.link);GameTooltip:Show() end
+                    end)
+                    row:SetScript("OnLeave",function() if GameTooltip then GameTooltip:Hide() end end)
+                    pool[index]=row
+                end
+                row:ClearAllPoints();row:SetPoint("TOPLEFT",body,"TOPLEFT",0,-(index-1)*23)
+                row.link=r.link
+                local label=r.name or r.link or "Unknown"
+                if #label>44 and not label:find("|H",1,true) then label=label:sub(1,41).."..." end
+                row.name:SetText(label);row.qty:SetText(r.quantity)
+                row.action:SetText(r.action);local color=C.colors[r.action] or C.colors.Hold;row.action:SetTextColor(unpack(color))
+                row.value:SetText(r.estimated and C.money(r.estimated*r.quantity) or "—")
+                row:Show()
+            end
+        end
+        for i=index+1,#pool do pool[i]:Hide() end
+        body:SetHeight(math.max(1,index*23));scroll:SetVerticalScroll(0)
+        if index==0 then listHeader:SetText("Carried inventory — no matching items") else listHeader:SetText("Carried inventory — "..index.." item types") end
+    end
+    U.refreshInventory=refreshRows
+    refreshRows(true)
+end
+local function market(parent)
+    text(parent,"GameFontNormalLarge","Market intelligence",0,-4,600)
+    local realmText=text(parent,"GameFontHighlight","",0,-40,640)
+    local snapshotsText=text(parent,"GameFontHighlight","",0,-68,640)
+    local timestampText=text(parent,"GameFontHighlight","",0,-96,640)
+    text(parent,"GameFontHighlightSmall","Without the optional collector, local observations are recorded only when the price fingerprint changes. Their provider timestamp cannot be verified.",0,-131,650)
+    local ledgerText=text(parent,"GameFontHighlight","",0,-188,650)
+    local deText=text(parent,"GameFontHighlight","",0,-216,650)
+    text(parent,"GameFontHighlightSmall","The Companion never changes TSM source code or creates, cancels, sells or disenchants items. The installation guide describes the optional local collector.",0,-256,650)
+    U.refreshMarket=function()
+        local _,key=C.realm()
+        local feed=C.feed and C.feed.realms and C.feed.realms[key]
+        local n,latest=0,nil
+        for _,snap in pairs(type(feed)=="table" and feed or {}) do
+            if type(snap)=="table" and type(snap.time)=="number" and snap.time>C.now()-86400 and snap.time<=C.now() then
+                n=n+1;latest=math.max(latest or snap.time,snap.time)
+            end
+        end
+        realmText:SetText("Realm/faction: "..tostring(key or "Unknown"))
+        snapshotsText:SetText("Provider snapshots in last 24h: "..n)
+        timestampText:SetText(latest and ("Last provider update: "..math.floor((C.now()-latest)/60).." minutes ago") or "No timestamped provider feed loaded.")
+        ledgerText:SetText("Accounting: "..C.ledger.status)
+        deText:SetText("Disenchant pricing: "..(C.bridge.destroyTrusted() and "conservative TSM source detected" or "unverified; DE recommendations restricted"))
+    end
+    U.refreshMarket()
+end
+local function settings(parent)
+    local s=C.db.settings
+    text(parent,"GameFontNormal","Recommendation settings",0,-1)
+    local fields={}
+    local keys={{"ahCut","AH commission (%)"},{"expiryDays","Expiry history (days)"},{"holdDip","Hold price dip (%)"},
+        {"minDEMargin","Minimum DE margin (%)"},{"minAHMargin","Minimum AH margin (%)"},{"minExtraCopper","Minimum extra copper"},{"maxPriceAgeHours","Max provider age (hours)"}}
+    for i,pair in ipairs(keys) do fields[pair[1]]=edit(parent,pair[2],0,-35-(i-1)*29,s[pair[1]]) end
+    for i=1,6 do fields["weight"..i]=edit(parent, (i==6 and "5+ expiries" or (i-1).." expiries").." (%)",340,-35-(i-1)*29,s.expiryWeights[i],56) end
+    local switches={}
+    switches.enabled=checkbox(parent,"Enable Companion",0,-255,s.enabled,function(v)s.enabled=v end)
+    switches.tooltip=checkbox(parent,"Enable tooltip",0,-282,s.tooltip,function(v)s.tooltip=v end)
+    switches.showMarket=checkbox(parent,"Show market values",0,-309,s.showMarket,function(v)s.showMarket=v end)
+    switches.showRecommendation=checkbox(parent,"Show recommendation",0,-336,s.showRecommendation,function(v)s.showRecommendation=v end)
+    switches.showVendor=checkbox(parent,"Show vendor value",340,-226,s.showVendor,function(v)s.showVendor=v end)
+    switches.showDE=checkbox(parent,"Show DE value",340,-253,s.showDE,function(v)s.showDE=v end)
+    switches.allowUnverifiedLiquidation=checkbox(parent,"Allow unverified AH liquidation",340,-280,s.allowUnverifiedLiquidation,function(v)s.allowUnverifiedLiquidation=v end)
+    switches.minimap=checkbox(parent,"Show minimap button",340,-307,s.minimap,function(v)s.minimap=v;U.updateMinimap() end)
+    local feedback=text(parent,"GameFontHighlightSmall","Numeric settings take effect on Save.",0,-369,620)
+    U.refreshSettings=function()
+        s=C.db.settings
+        for _,pair in ipairs(keys) do fields[pair[1]]:SetText(tostring(s[pair[1]])) end
+        for i=1,6 do fields["weight"..i]:SetText(tostring(s.expiryWeights[i])) end
+        for k,b in pairs(switches) do b:SetChecked(s[k]) end
+    end
+    button(parent,"Save",340,-365,90,function()
+        if C.readOnly then feedback:SetText("Newer settings schema — read-only.");return end
+        for _,pair in ipairs(keys) do s[pair[1]]=tonumber(fields[pair[1]]:GetText()) or s[pair[1]] end
+        for i=1,6 do s.expiryWeights[i]=tonumber(fields["weight"..i]:GetText()) or s.expiryWeights[i] end
+        C.sanitizeSettings();U.refreshSettings();feedback:SetText("Settings saved.")
+    end)
+    button(parent,"Reset defaults",440,-365,130,function()
+        C.resetSettings();U.refreshSettings();U.updateMinimap();feedback:SetText("Defaults restored.")
+    end)
+end
+function U.showPage(page)
+    U.page=page;setHeader()
+    U.pages=U.pages or {}
+    for _,frame in pairs(U.pages) do frame:Hide() end
+    local parent=U.pages[page]
+    if not parent then
+        parent=newPage();U.pages[page]=parent
+        if page=="Inventory" then inventory(parent) elseif page=="Market" then market(parent) else settings(parent) end
+    elseif page=="Inventory" then U.refreshInventory(true)
+    elseif page=="Market" then U.refreshMarket()
+    else U.refreshSettings() end
+    parent:Show()
+    for title,b in pairs(U.tabs) do if title==page then b:Disable() else b:Enable() end end
+end
+function U.open()
+    if not U.frame then
+        local f=CreateFrame("Frame","TSMCompanionMainFrame",UIParent,"BackdropTemplate")
+        U.frame=f;f:SetSize(726,522);f:SetPoint("CENTER");f:SetMovable(true);f:EnableMouse(true);f:RegisterForDrag("LeftButton");f:SetClampedToScreen(true)
+        f:SetFrameStrata("DIALOG")
+        f:SetScript("OnDragStart",f.StartMoving);f:SetScript("OnDragStop",f.StopMovingOrSizing)
+        f:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8",edgeFile="Interface\\Buttons\\WHITE8X8",edgeSize=1})
+        f:SetBackdropColor(.045,.065,.09,.97);f:SetBackdropBorderColor(.19,.28,.32,1)
+        local header=text(f,"GameFontNormalLarge","TSM Forever Companion",16,-13,420);header:SetTextColor(.32,.87,.64)
+        U.status=text(f,"GameFontHighlightSmall","",16,-39,630)
+        local close=CreateFrame("Button",nil,f,"UIPanelCloseButton");close:SetPoint("TOPRIGHT",f,"TOPRIGHT",-3,-3)
+        U.tabs={};for i,label in ipairs({"Inventory","Market","Settings"}) do
+            U.tabs[label]=button(f,label,16+(i-1)*130,-59,120,function() U.showPage(label) end)
+        end
+        if UISpecialFrames then table.insert(UISpecialFrames,"TSMCompanionMainFrame") end
+    end
+    U.frame:Show();U.showPage(U.page)
+end
+function U.toggle() if U.frame and U.frame:IsShown() then U.frame:Hide() else U.open() end end
+function U.updateMinimap()
+    if not Minimap then return end
+    if not U.minimap then
+        local b=CreateFrame("Button","TSMCompanionMinimapButton",Minimap)
+        b:SetSize(30,30);b:SetFrameStrata("MEDIUM");b:SetPoint("TOPRIGHT",Minimap,"TOPRIGHT",0,-16)
+        local icon=b:CreateTexture(nil,"ARTWORK");icon:SetAllPoints();icon:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
+        b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+        b:SetScript("OnClick",function() U.toggle() end)
+        b:SetScript("OnEnter",function(self) GameTooltip:SetOwner(self,"ANCHOR_LEFT");GameTooltip:SetText("TSM Forever Companion");GameTooltip:Show() end)
+        b:SetScript("OnLeave",function() GameTooltip:Hide() end);U.minimap=b
+    end
+    if C.db.settings.minimap then U.minimap:Show() else U.minimap:Hide() end
+end
+function U.registerNative()
+    if not Settings or not Settings.RegisterCanvasLayoutCategory or not Settings.RegisterAddOnCategory then return end
+    local panel=CreateFrame("Frame");panel.name="TSM Forever Companion"
+    text(panel,"GameFontNormalLarge","TSM Forever Companion",15,-15,450)
+    button(panel,"Open Companion",15,-50,180,function() U.open() end)
+    local ok,category=pcall(Settings.RegisterCanvasLayoutCategory,panel,panel.name)
+    if ok and category then pcall(Settings.RegisterAddOnCategory,category) end
+end

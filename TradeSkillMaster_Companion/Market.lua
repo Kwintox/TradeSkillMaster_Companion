@@ -1,0 +1,103 @@
+local _, C=...
+local M={};C.market=M
+local WINDOW=86400
+local function minValid(...)
+    local best
+    for i=1,select("#",...) do local v=select(i,...);if C.validPrice(v) then best=math.min(best or v,v) end end
+    return best
+end
+local function median(samples,now)
+    local values,first,last={},nil,nil
+    for _,s in pairs(samples or {}) do
+        if type(s)=="table" and type(s.time)=="number" and s.time<=now and s.time>now-WINDOW and C.validPrice(s.price) then
+            values[#values+1]=s.price;first=math.min(first or s.time,s.time);last=math.max(last or s.time,s.time)
+        end
+    end
+    local n=#values
+    if n<3 or last-first<7200 or now-last>21600 then return nil,n end
+    table.sort(values);local a=math.floor(n/2)
+    return math.floor(n%2==1 and values[a+1] or (values[a]+values[a+1])/2),n
+end
+M.median=median
+function M.prune()
+    local now=C.now()
+    for realm,items in pairs(C.db.observations) do
+        if type(items)~="table" then C.db.observations[realm]=nil
+        else
+            local candidates={}
+            for item,record in pairs(items) do
+                if type(record)~="table" or type(record.samples)~="table" or type(record.lastSeen)~="number" or record.lastSeen<=now-7*WINDOW then
+                    items[item]=nil
+                else
+                    for bucket,s in pairs(record.samples) do
+                        if type(s)~="table" or type(s.time)~="number" or s.time<=now-WINDOW or s.time>now then record.samples[bucket]=nil end
+                    end
+                    candidates[#candidates+1]={item=item,time=record.lastSeen}
+                end
+            end
+            if #candidates>2000 then
+                table.sort(candidates,function(a,b)return a.time>b.time end)
+                for i=2001,#candidates do items[candidates[i].item]=nil end
+            end
+            if not next(items) then C.db.observations[realm]=nil end
+        end
+    end
+end
+function M.observe(item,buyout,recent,count)
+    if C.readOnly or not C.validPrice(buyout) then return nil,0 end
+    local _,key=C.realm();if not key then return nil,0 end
+    local now=C.now()
+    local all=C.db.observations
+    if type(all[key])~="table" then all[key]={} end
+    local r=all[key][item]
+    if type(r)~="table" or type(r.samples)~="table" then r={samples={}};all[key][item]=r end
+    local fingerprint=tostring(buyout)..":"..tostring(recent)..":"..tostring(count)
+    -- Same price fingerprint is NOT proof of a new provider snapshot.
+    -- Do not count it repeatedly after reloads or when hovering.
+    if r.fingerprint~=fingerprint then
+        r.fingerprint=fingerprint
+        r.samples[math.floor(now/3600)]={time=now,price=buyout}
+    end
+    r.lastSeen=now
+    return median(r.samples,now)
+end
+function M.provider(item)
+    local _,key=C.realm();local now=C.now()
+    local realms=C.feed and C.feed.schema==1 and C.feed.realms
+    local snapshots=type(realms)=="table" and realms[key]
+    if type(snapshots)~="table" then return nil,nil,nil,0 end
+    local latest,price,samples=nil,nil,{}
+    for _,snapshot in pairs(snapshots) do
+        if type(snapshot)=="table" and type(snapshot.time)=="number" and snapshot.time<=now
+            and snapshot.time>now-WINDOW and type(snapshot.prices)=="table" then
+            local v=snapshot.prices[item]
+            if C.validPrice(v) then samples[#samples+1]={time=snapshot.time,price=v} end
+            if not latest or snapshot.time>latest then latest=snapshot.time;price=C.validPrice(v) and v or nil end
+        end
+    end
+    local day,n=median(samples,now)
+    return price,latest,day,n
+end
+function M.get(item)
+    local b=C.bridge
+    local buy=b.price("dbminbuyout",item)
+    local recent=b.price("dbrecent",item)
+    local market=b.price("dbmarket",item)
+    local region=b.price("dbregionsaleavg",item)
+    local count=b.price("dbnumauctions",item)
+    local observed,obsCount=M.observe(item,buy,recent,count)
+    local provider,stamp,day,n=M.provider(item)
+    local fresh=stamp and C.now()-stamp<=C.db.settings.maxPriceAgeHours*3600 and C.validPrice(provider) or false
+    local resale
+    if fresh then
+        resale=minValid(provider,buy,recent,market,region)
+    elseif C.validPrice(buy) then
+        resale=minValid(buy,recent,market,region)
+    end
+    local net=resale and math.floor(resale*(1-C.db.settings.ahCut/100)) or nil
+    return { minbuyout=fresh and provider or buy or provider,recent=recent,resale=resale,net=net,
+        day=day or observed,samples=day and n or (observed and obsCount or math.max(n or 0,obsCount or 0)),
+        verifiedDay=day~=nil, verified=fresh==true, stamp=stamp,
+        providerNet=fresh and math.floor(provider*(1-C.db.settings.ahCut/100)) or nil,
+        source=fresh and "Provider snapshot" or "TSM observation (age unknown)", rate=b.regionRate(item) }
+end

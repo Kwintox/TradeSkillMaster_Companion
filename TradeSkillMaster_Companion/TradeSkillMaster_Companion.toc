@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: TSM Forever Companion
+## Notes: Independent market insights, item recommendations and inventory overview.
+## Author: Kwintox
+## Version: 0.1.0-alpha
+## SavedVariables: TSMCompanionDB
+## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper
+## IconTexture: Interface\Icons\INV_Misc_Coin_01
+## AddonCompartmentFunc: TSMCompanion_Open
+Core.lua
+MarketFeed.lua
+TSMBridge.lua
+Ledger.lua
+Market.lua
+Recommendation.lua
+Inventory.lua
+UI.lua
+Tooltip.lua
+Events.lua

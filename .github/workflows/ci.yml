@@ -1,0 +1,19 @@
+name: Companion checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
+      - run: lua5.1 tests/test.lua
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 tools/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TSM-Forever-Companion
+          path: dist/*.zip
