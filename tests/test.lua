@@ -297,4 +297,14 @@ eq(trend.change,0,"trend change")
 eq(trend.spread,100,"trend range relative to median")
 eq(trend.high,200,"trend high")
 eq(C.market.trend({{time=now,price=100}},now),nil,"insufficient trend data")
+local profit=C.ledger.matchProfit({
+{item="i:1",kind="buy",time=1,qty=3,price=100},
+{item="i:1",kind="sell",time=2,qty=1,price=200},
+{item="i:1",kind="sell",time=3,qty=3,price=200},
+{item="i:1",kind="buy",time=4,qty=1,price=50}},3,5)
+eq(profit.matched,2,"FIFO consumes older sales")
+eq(profit.unmatched,1,"unknown cost excluded")
+eq(profit.cost,200,"matched purchase cost")
+eq(profit.profit,180,"matched estimated net profit")
+eq(profit.gross,600,"recorded gross sales")
 print("Passed "..tests.." Lua assertions; all addon modules parse.")
