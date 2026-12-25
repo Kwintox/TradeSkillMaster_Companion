@@ -274,4 +274,10 @@ eq(C.applySellingProfile("Custom"),true,"custom profile")
 eq(C.db.settings.expiryWeights[3],95,"custom preserves values")
 eq(C.applySellingProfile("invalid"),false,"invalid profile")
 C.db.settings=before
+local sample={{name="Ore",link="i:1",quantity=3,estimated=10,action="AH",quality=1,classId=7,bound=false,rounds=2},{name="Sword",link="i:2",quantity=1,estimated=100,action="Vendor",quality=2,classId=2,bound=true}}
+eq(C.inventory.select(sample,{sort="Value"})[1].name,"Sword","inventory value sort")
+eq(#C.inventory.select(sample,{query="ORE"}),1,"inventory search")
+eq(#C.inventory.select(sample,{bound=false}),1,"unbound filter")
+eq(#C.inventory.select(sample,{quality=2,classId=2}),1,"quality and class filter")
+eq(C.inventory.select(sample,{sort="Expiries"})[1].name,"Ore","unknown expiries last")
 print("Passed "..tests.." Lua assertions; all addon modules parse.")
