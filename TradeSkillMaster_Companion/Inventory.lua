@@ -1,5 +1,5 @@
 local _,C=...
-local I={rows={},totals={}};C.inventory=I
+local I={rows={},totals={},routeCounts={}};C.inventory=I
 -- Missing prices are not proof that an item is worthless.
 function I.isWorthless(info, itemInfo)
     if not info or not itemInfo then return false end
@@ -58,8 +58,11 @@ function I.select(rows,options)
     return out
 end
 function I.refresh()
-    local rows,totals,bagValue={},{},nil
-    if not C_Container then I.rows=rows;I.totals=totals;I.bagValue=nil;return rows end
+    local rows,totals,counts,bagValue={},{},{},nil
+    if not C_Container then
+        I.rows=rows;I.totals=totals;I.routeCounts=counts;I.bagValue=nil
+        return rows
+    end
     local grouped={}
     local last=NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
     for bag=0,last do
@@ -89,7 +92,10 @@ function I.refresh()
         rows[#rows+1]=r
         for _,action in ipairs(I.routes) do
             local amount=I.routeTotal(r,action)
-            if amount then totals[action]=(totals[action] or 0)+amount end
+            if amount then
+                totals[action]=(totals[action] or 0)+amount
+                counts[action]=(counts[action] or 0)+1
+            end
         end
         local value=I.estimatedTotal(r)
         if value then bagValue=(bagValue or 0)+value end
@@ -100,7 +106,7 @@ function I.refresh()
         if av~=bv then return av>bv end
         return tostring(a.name)<tostring(b.name)
     end)
-    I.rows=rows;I.totals=totals;I.bagValue=bagValue;I.updated=C.now()
+    I.rows=rows;I.totals=totals;I.routeCounts=counts;I.bagValue=bagValue;I.updated=C.now()
     C.market.prune()
     return rows
 end

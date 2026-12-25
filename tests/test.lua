@@ -54,6 +54,27 @@ eq(C.ledger.profit,nil,"missing purchases cannot imply profit")
 eq(C.ledger.rounds("i:1",30),2,"sale reset and stack count not rounds")
 eq(C.ledger.rounds("i:2",30),1,"distinct item")
 eq(C.ledger.rounds("i:3",30),0,"known no history")
+eq(sales.change,nil,"no prior sales omits comparison")
+local savedSales=TradeSkillMasterDB[prefix.."csvSales"]
+local function priorSale(offset,price,source)
+    return "\ni:old,1,1,"..price..",Buyer,Player,"..(now-offset)..","..source
+end
+TradeSkillMasterDB[prefix.."csvSales"]=savedSales
+    ..priorSale(30*86400+1,250,"Auction")
+    ..priorSale(60*86400+1,900,"Auction")
+    ..priorSale(31*86400,5000,"Vendor")
+C.ledger.refresh()
+sales=C.ledger.salesSummary()
+eq(sales.previousNet,237.5,"prior period only includes AH sales from 30 to 60 days ago")
+eq(sales.change,100,"net AH earnings doubled")
+eq(C.ledger.saleStats("i:old",30),nil,"prior period does not change item pricing")
+TradeSkillMasterDB[prefix.."csvSales"]=savedSales..priorSale(31*86400,"invalid","Auction")
+C.ledger.refresh()
+sales=C.ledger.salesSummary()
+eq(sales.net,475,"malformed prior price preserves current sales summary")
+eq(sales.change,nil,"malformed prior price omits comparison")
+TradeSkillMasterDB[prefix.."csvSales"]=savedSales
+C.ledger.refresh()
 TradeSkillMasterDB[prefix.."csvExpired"]=nil
 eq(C.ledger.refresh(),false,"missing ledger")
 eq(C.ledger.rounds("i:1",30),nil,"unknown is not zero")
@@ -326,6 +347,9 @@ local function checkBagTotals(label)
     eq(bagTotals[583]:GetText(),"1s 00c",label.." disenchant total")
     eq(summary:GetText(),"Est. bag value  |cffffffff13s 50c|r",label.." summary counts each displayed stack once")
 end
+eq(C.inventory.routeCounts.AH,2,"AH count includes Hold and counts merged stacks once")
+eq(C.inventory.routeCounts.Vendor,3,"vendor count uses the vendor estimate")
+eq(C.inventory.routeCounts.Disenchant,1,"DE count only includes usable DE values")
 checkBagTotals("full inventory")
 local vendorCard=routeCards[234]
 vendorCard.scripts.OnClick()

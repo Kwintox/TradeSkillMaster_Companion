@@ -105,6 +105,16 @@ local function inventory(parent)
             menu:Hide()
             refreshRows(false)
         end)
+        card:SetScript("OnEnter",function(self)
+            if not GameTooltip then return end
+            local count=C.inventory.routeCounts[action] or 0
+            GameTooltip:SetOwner(self,"ANCHOR_TOP")
+            GameTooltip:SetText(count..(count==1 and " item entry" or " item entries"))
+            GameTooltip:Show()
+        end)
+        card:SetScript("OnLeave",function(self)
+            if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        end)
         cards[action]=card
     end
 
@@ -231,6 +241,7 @@ local function market(parent)
         return text(parent,"GameFontNormalLarge","—",x+12,-76,200)
     end
     local net=metric("AH earnings",0)
+    local change=text(parent,"GameFontHighlightSmall","",12,-95,200)
     local quantity=metric("Items sold",234)
     local profit=metric("Profit on tracked buys",468)
     local sellerTitle=text(parent,"GameFontNormal","Top sales",0,-131,210)
@@ -270,15 +281,26 @@ local function market(parent)
     local snapshots=detail("24-hour price history",-220)
     local source=detail("Sales data",-250)
     local de=detail("Disenchant prices",-280)
+    local previous=detail("Previous 30-day AH earnings",-310)
     local waiting={}
-    local learning=text(parent,"GameFontHighlightSmall","",0,-326,685)
-    text(parent,"GameFontDisableSmall","Hold Shift on an item to see why it got its advice.",0,-347,685)
+    local learning=text(parent,"GameFontHighlightSmall","",0,-356,685)
+    text(parent,"GameFontDisableSmall","Hold Shift on an item to see why it got its advice.",0,-377,685)
     U.refreshMarket=function()
         local L=C.ledger
         local sales,ranked=L.salesSummary()
         waiting={}
         local p=L.profit
         net:SetText(sales and money(sales.net) or "—")
+        local delta=sales and sales.change
+        if delta then
+            local rounded=math.floor(math.abs(delta)+.5)
+            local prefix=rounded==0 and "" or delta>0 and "+" or "-"
+            change:SetText(prefix..rounded.."% vs previous 30 days")
+            color(change,rounded==0 and neutral or delta>0 and green or red)
+        else
+            change:SetText("")
+        end
+        previous:SetText(sales and sales.previousNet and money(sales.previousNet) or "No prior sales to compare")
         quantity:SetText(sales and tostring(sales.quantity) or "—")
         local pnl=p and p.matched>0 and p.profit
         profit:SetText(pnl and ((pnl<0 and "-" or pnl>0 and "+" or "")..money(math.abs(pnl))) or "—")

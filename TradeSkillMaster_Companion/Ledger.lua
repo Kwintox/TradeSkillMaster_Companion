@@ -39,24 +39,31 @@ local function parse(text,needed,consume)
     return not first and valid,columns
 end
 function L.refresh()
-    local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.saleRecords={};L.statsCache={};L.adaptiveCache={};L.profit=nil;L.updated=nil;L.salesReady=false;L.expiryReady=false;L.priceReady=false
+    local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.saleRecords={};L.statsCache={};L.adaptiveCache={};L.profit=nil;L.updated=nil;L.salesReady=false;L.expiryReady=false;L.priceReady=false;L.previousGross=nil
     if not realm or type(db)~="table" then L.status="TSM ledger unavailable";return false end
     local prefix="r@"..realm.."@internalData@"
     local now=C.now();local cutoff=now-180*86400;local recent=now-30*86400
+    local previous=now-60*86400
+    local previousGross,previousOK=0,true
     local priceOK=true
     local saleOK,saleColumns=parse(db[prefix.."csvSales"],{"itemString","time","source"},function(item,ts,source,row,columns)
         if source=="Auction" and ts>=cutoff and ts<=now then
             L.sales[item]=math.max(L.sales[item] or 0,ts)
-            if ts>=recent then
+            if ts>=previous then
                 local qty=columns.quantity and tonumber(row[columns.quantity])
                 local unit=columns.price and tonumber(row[columns.price])
                 -- The TSM CSV stores copper per unit, not the value of the stack.
                 if type(qty)=="number" and qty>=1 and qty<=1000000 and qty==math.floor(qty)
                     and C.validPrice(unit) and unit<=1000000000000 then
-                    local records=L.saleRecords[item] or {}
-                    records[#records+1]={time=ts,qty=qty,price=unit}
-                    L.saleRecords[item]=records
-                else priceOK=false end
+                    if ts>=recent then
+                        local records=L.saleRecords[item] or {}
+                        records[#records+1]={time=ts,qty=qty,price=unit}
+                        L.saleRecords[item]=records
+                    else
+                        previousGross=previousGross+qty*unit
+                    end
+                elseif ts>=recent then priceOK=false
+                else previousOK=false end
             end
         end
     end)
@@ -82,6 +89,7 @@ function L.refresh()
     L.salesReady=saleOK
     L.expiryReady=expireOK
     L.priceReady=saleOK and priceOK and saleColumns and saleColumns.quantity~=nil and saleColumns.price~=nil or false
+    if L.priceReady and previousOK and previousGross>0 then L.previousGross=previousGross end
     if not saleOK then L.sales={};L.saleRecords={} end
     if not L.priceReady then L.saleRecords={} end
     if not expireOK then L.expires={} end
@@ -108,6 +116,10 @@ function L.salesSummary()
             ranked[#ranked+1]={item=item,net=gross*afterCut}
         end
         total.net=total.gross*afterCut
+        if L.previousGross then
+            total.previousNet=L.previousGross*afterCut
+            total.change=(total.gross/L.previousGross-1)*100
+        end
         table.sort(ranked,function(a,b)
             if a.net==b.net then return a.item<b.item end
             return a.net>b.net

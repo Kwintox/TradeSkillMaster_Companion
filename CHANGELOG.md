@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1-beta
+
+- Show the number of item entries behind each Inventory route total on hover.
+- Compare AH earnings with the preceding 30 days when the saved ledger contains sales for that period.
+
 ## 0.10.0-beta
 
 - Click an Inventory route total to see the items and stack values included in it.
