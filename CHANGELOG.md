@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-alpha
+
+- Add Quick Sell, Balanced, Maximum Profit and Custom selling profiles in Settings.
+- Preserve existing settings on upgrade and unrelated preferences when applying presets.
+
 ## 0.2.6-alpha
 
 - Hide AH pricing and market details for confirmed bound and quest-only items, while retaining recommendations and vendor/disenchant information.
