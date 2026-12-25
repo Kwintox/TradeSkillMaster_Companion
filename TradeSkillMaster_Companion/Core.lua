@@ -1,8 +1,8 @@
 local name, C = ...
 C.name = name
-C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.2.6-alpha"
+C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.3.0-alpha"
 C.defaults = {
-    enabled = true, tooltip = true, showMarket = true, showRecommendation = true,
+    sellingProfile = "Custom", enabled = true, tooltip = true, showMarket = true, showRecommendation = true,
     showVendor = true, showDE = true, minimap = true, ahCut = 5,
     expiryDays = 30, holdDip = 30, minDEMargin = 10, minAHMargin = 10,
     minExtraCopper = 100, maxPriceAgeHours = 12, allowUnverifiedLiquidation = false,
@@ -74,6 +74,20 @@ function C.sanitizeSettings()
     end
     s.dealMaxCommodityQty=math.floor(s.dealMaxCommodityQty);s.personalSaleDays=math.floor(s.personalSaleDays)
     for i=1,6 do s.expiryWeights[i]=C.clamp(s.expiryWeights[i],0,100,C.defaults.expiryWeights[i]) end
+end
+C.sellingProfiles={
+    ["Quick Sell"]={minAHMargin=35,minDEMargin=10,holdDip=45,expiryWeights={100,75,45,25,10,5}},
+    Balanced={minAHMargin=10,minDEMargin=10,holdDip=25,expiryWeights={100,90,75,55,35,20}},
+    ["Maximum Profit"]={minAHMargin=5,minDEMargin=20,holdDip=15,expiryWeights={100,100,95,85,70,55}},
+}
+function C.applySellingProfile(name)
+    if C.readOnly or not C.db then return false end
+    local profile=C.sellingProfiles[name]
+    if not profile and name~="Custom" then return false end
+    for k,v in pairs(profile or {}) do C.db.settings[k]=C.copy(v) end
+    C.db.settings.sellingProfile=name
+    C.sanitizeSettings()
+    return true
 end
 function C.resetSettings()
     if C.readOnly then return end
