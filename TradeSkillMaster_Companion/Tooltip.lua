@@ -76,14 +76,25 @@ function C.installTooltip()
             line("Price source",p.personalApplied and "Your recorded sales" or "TSM auction data")
         end
         if showPrice and r.action~="AH" then money("Recent AH after fees",p.recentNet) end
-        if showAH and p.trend then
-            local trend=p.trend
-            local change=trend.recentChange
-            local rgb=change>=5 and { .32,.87,.64 } or change<=-5 and { 1,.42,.42 } or nil
-            line("Recent AH trend",string.format("%+.1f%% over %.1fh",change,trend.recentSpan/3600),rgb)
-            if trend.earlierHigh then
-                local elapsed=(trend.lastAt-trend.earlierHighAt)/3600
-                line("Earlier AH high",string.format("%s · %.1fh earlier",C.money(trend.earlierHigh),elapsed))
+        if showPrice then
+            local trend=p.trend or p.localTrend
+            if trend then
+                local change=trend.recentChange
+                local rgb=change>=5 and { .32,.87,.64 } or change<=-5 and { 1,.42,.42 } or nil
+                local label=p.trend and "Recent AH trend" or "Observed AH trend (unverified)"
+                line(label,string.format("%+.1f%% over %.1fh",change,trend.recentSpan/3600),rgb)
+                if p.trend and trend.earlierHigh then
+                    local elapsed=(trend.lastAt-trend.earlierHighAt)/3600
+                    line("Earlier AH high",string.format("%s · %.1fh earlier",C.money(trend.earlierHigh),elapsed))
+                end
+            elseif p.verifiedItemStamp and C.now()-p.verifiedItemStamp>21600 then
+                line("AH trend","Latest item snapshot is over 6h old")
+            elseif (p.verifiedSamples or 0)>0 then
+                line("AH trend","Need 3 recent item snapshots over 2h")
+            elseif C.marketFeedLoaded then
+                line("AH trend","No verified snapshots for this item")
+            else
+                line("AH trend","No verified history ("..(p.localSamples or 0).." local)")
             end
         end
         if showAH and p.personal then money("Your usual sale price",p.personal.median) end

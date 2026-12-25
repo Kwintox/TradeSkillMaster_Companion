@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1-beta
+
+- Show why the AH trend is missing in Shift tooltips, and display an unverified local trend when there is enough observed price history.
+- Show the verified feed status and age of the latest snapshot in Market details.
+
 ## 0.14.0-beta
 
 - Base recovery-related Hold recommendations on a fresh, sustained upward AH trend and recent evidence that auction proceeds can beat the current alternative.

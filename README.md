@@ -103,7 +103,7 @@ The optional adaptive recommendation factor uses grouped personal sale and expir
 
 ### Market and sniper intelligence
 
-Shift tooltips show the percentage change and elapsed time across the latest three verified scans, plus how long before the latest scan an earlier high occurred. Deal hover details include evidence tier, competing price, offer count and regional sale rate where available.
+Shift tooltips show the percentage change and elapsed time across the latest three verified snapshots, plus how long before the latest snapshot an earlier high occurred. If verified data is missing, they show why or display an unverified trend based on locally observed changes. Unverified observations are informational. Market → Details shows whether the verified feed is loaded and how old its newest snapshot is. Deal hover details include evidence tier, competing price, offer count and regional sale rate where available.
 
 ### Deal Finder
 

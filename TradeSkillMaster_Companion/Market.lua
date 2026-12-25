@@ -43,7 +43,7 @@ function M.prune()
         end
     end
 end
-function M.observe(item,buyout,recent,count)
+function M.observe(item,buyout,recent,count,includeTrend)
     if C.readOnly or not C.validPrice(buyout) then return nil,0 end
     local _,key=C.realm();if not key then return nil,0 end
     local now=C.now()
@@ -59,7 +59,8 @@ function M.observe(item,buyout,recent,count)
         r.samples[math.floor(now/3600)]={time=now,price=buyout}
     end
     r.lastSeen=now
-    return median(r.samples,now)
+    local middle,n=median(r.samples,now)
+    return middle,n,includeTrend and M.trend(r.samples,now) or nil
 end
 function M.trend(samples,now)
     local byTime={}
@@ -102,22 +103,47 @@ function M.trend(samples,now)
         rebounding=last.price*100>=start.price*105 and span>=3600 and span<=21600 and now-last.time<=10800
             and start.price<middle.price and middle.price<last.price}
 end
-function M.provider(item)
-    local _,key=C.realm();local now=C.now()
+local function realmFeed()
+    local _,key=C.realm()
     local realms=C.feed and C.feed.schema==1 and C.feed.realms
-    local snapshots=type(realms)=="table" and realms[key]
+    return type(realms)=="table" and realms[key] or nil
+end
+function M.feedStatus()
+    local now=C.now()
+    local count,latest=0,nil
+    local snapshots=realmFeed()
+    local seen={}
+    for _,snap in pairs(type(snapshots)=="table" and snapshots or {}) do
+        if type(snap)=="table" and type(snap.time)=="number" and snap.time>now-WINDOW
+            and snap.time<=now and type(snap.prices)=="table" and not seen[snap.time] then
+            seen[snap.time]=true
+            count=count+1
+            latest=math.max(latest or snap.time,snap.time)
+        end
+    end
+    if not latest then
+        return C.marketFeedLoaded and "Waiting for snapshots for this auction house" or "Collector feed not loaded"
+    end
+    return string.format("%d verified · latest %.1fh ago",count,(now-latest)/3600)
+end
+function M.provider(item)
+    local now=C.now()
+    local snapshots=realmFeed()
     if type(snapshots)~="table" then return nil,nil,nil,0 end
-    local latest,price,samples=nil,nil,{}
+    local latest,price,samples,itemStamp=nil,nil,{},nil
     for _,snapshot in pairs(snapshots) do
         if type(snapshot)=="table" and type(snapshot.time)=="number" and snapshot.time<=now
             and snapshot.time>now-WINDOW and type(snapshot.prices)=="table" then
             local v=snapshot.prices[item]
-            if C.validPrice(v) then samples[#samples+1]={time=snapshot.time,price=v} end
+            if C.validPrice(v) then
+                samples[#samples+1]={time=snapshot.time,price=v}
+                itemStamp=math.max(itemStamp or snapshot.time,snapshot.time)
+            end
             if not latest or snapshot.time>latest then latest=snapshot.time;price=C.validPrice(v) and v or nil end
         end
     end
     local day,n=median(samples,now)
-    return price,latest,day,n,M.trend(samples,now)
+    return price,latest,day,n,M.trend(samples,now),itemStamp
 end
 function M.get(item,skipObservation)
     local b=C.bridge
@@ -126,9 +152,9 @@ function M.get(item,skipObservation)
     local market=b.price("dbmarket",item)
     local region=b.price("dbregionsaleavg",item)
     local count=b.price("dbnumauctions",item)
-    local observed,obsCount=nil,0
-    if not skipObservation then observed,obsCount=M.observe(item,buy,recent,count) end
-    local provider,stamp,day,n,trend=M.provider(item)
+    local provider,stamp,day,n,trend,itemStamp=M.provider(item)
+    local observed,obsCount,localTrend=nil,0,nil
+    if not skipObservation then observed,obsCount,localTrend=M.observe(item,buy,recent,count,not trend) end
     local fresh=stamp and C.now()-stamp<=C.db.settings.maxPriceAgeHours*3600 and C.validPrice(provider) or false
     local resale
     if fresh then
@@ -156,5 +182,7 @@ function M.get(item,skipObservation)
         verifiedDay=day~=nil, verified=fresh==true, stamp=stamp,
         providerNet=fresh and math.floor(provider*afterCut) or nil,
         source=fresh and "Provider snapshot" or "TSM observation (age unknown)", rate=b.regionRate(item),
-        trend=trend,auctionCount=count,personal=personal,personalApplied=personalApplied }
+        trend=trend,localTrend=localTrend,verifiedSamples=n or 0,localSamples=obsCount or 0,
+        verifiedItemStamp=itemStamp,
+        auctionCount=count,personal=personal,personalApplied=personalApplied }
 end

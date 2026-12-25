@@ -592,6 +592,7 @@ shift=1
 modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
 eq(lines[4],"Best vendor price","Shift expands the open tooltip")
 eq(lines[5],"Price source","Shift shows the source of the AH estimate")
+eq(lines[6],"AH trend","Shift explains the missing trend")
 shift=0
 modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
 eq(#lines,3,"releasing Shift leaves the heading and two fields")
@@ -653,6 +654,24 @@ eq(a.factor<1,true,"poor outcomes discount AH")
 eq(L.adaptive("unknown-test",7).factor,1,"no evidence neutral")
 L.expiryReady=false
 eq(L.adaptive("adaptive-test",7),nil,"missing expiry history")
+local savedFeed,savedLoaded,savedNow,savedBuy=C.feed,C.marketFeedLoaded,now,prices.dbminbuyout
+C.feed={schema=1,realms={}}
+C.marketFeedLoaded=false
+eq(C.market.feedStatus(),"Collector feed not loaded","Market distinguishes absent collector")
+for i=0,2 do
+    prices.dbminbuyout=1000+i*50
+    now=savedNow+i*3600
+    C.market.get("i:902")
+end
+local localPrice=C.market.get("i:902")
+eq(localPrice.localSamples,3,"same observation is not counted twice")
+eq(localPrice.trend,nil,"local observations never qualify as a verified trend")
+eq(localPrice.localTrend.rebounding,true,"local history has enough observations to display")
+C.marketFeedLoaded=true
+eq(C.market.feedStatus(),"Waiting for snapshots for this auction house","Market distinguishes empty realm data")
+C.feed.realms["Normal-Horde"]={{time=now-3600,prices={["i:902"]=1000}}}
+eq(C.market.feedStatus(),"1 verified · latest 1.0h ago","Market reports snapshot count and age")
+C.feed,C.marketFeedLoaded,now,prices.dbminbuyout=savedFeed,savedLoaded,savedNow,savedBuy
 local trend=C.market.trend({{time=now-10800,price=100},{time=now-7200,price=200},{time=now,price=100}},now)
 eq(trend.change,0,"trend change")
 eq(trend.spread,100,"trend range relative to median")

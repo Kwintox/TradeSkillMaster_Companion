@@ -320,15 +320,7 @@ local function market(parent)
         info:SetText(sales and "No auction sales recorded yet." or "No saved auction sales data.")
         gross:SetText(sales and money(sales.gross) or "Unavailable")
         coverage:SetText(p and (p.matched.." of "..(p.matched+p.unmatched).." sold") or "Purchase history unavailable")
-        local _,key=C.realm()
-        local feed=key and C.feed and type(C.feed.realms)=="table" and C.feed.realms[key]
-        local count,now=0,C.now()
-        for _,snap in pairs(type(feed)=="table" and feed or {}) do
-            if type(snap)=="table" and type(snap.time)=="number" and snap.time>now-86400 and snap.time<=now and type(snap.prices)=="table" then
-                count=count+1
-            end
-        end
-        snapshots:SetText(count>0 and count.." saved price snapshots" or "No recent price snapshots")
+        snapshots:SetText(C.market.feedStatus())
         source:SetText(L.priceReady and "Last saved TSM records" or "Unavailable")
         de:SetText(tostring(C.disenchant.historyCount()))
         local status
