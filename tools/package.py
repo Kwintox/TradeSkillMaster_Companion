@@ -14,7 +14,7 @@ RUNTIME=(
     "Tooltip.lua", "Events.lua",
 )
 FOREVER_INTERFACE=16001
-REPOSITORY="https://github.com/Kwintox/TradeSkillMaster_Companion"
+REPOSITORY="https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion"
 
 def runtime_files(source):
     paths=[source/name for name in RUNTIME]
