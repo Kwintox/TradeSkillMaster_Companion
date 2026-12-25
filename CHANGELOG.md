@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0-alpha
+
+- Add 30-day transaction analytics and estimated FIFO matched profit in Market.
+- Separate recorded gross proceeds, estimated net proceeds and unmatched units with unknown cost.
+
 ## 0.6.0-alpha
 
 - Add verified 24-hour price trend, range and dip context to expanded tooltips.
