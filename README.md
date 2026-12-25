@@ -71,6 +71,10 @@ python tools/install.py --game-folder "C:\Path\To\WoW\_forever_"
 - Hover an ordinary item in your bags to see the Companion section in the tooltip.
 - Run `/tsmfc refresh` to refresh carried inventory and the saved ledger.
 
+### Selling profiles
+
+Choose Quick Sell, Balanced, Maximum Profit or Custom in Settings. Presets adjust recommendation margins, expiry discounts and price-dip tolerance without changing TSM operations, AH commission or tooltip preferences. Existing settings start as Custom. Editing preset values and saving switches to Custom. Presets are heuristics, not guaranteed sale speeds.
+
 ### Understanding recommendations
 
 | Recommendation | Meaning |
