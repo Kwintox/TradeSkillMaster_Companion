@@ -136,7 +136,7 @@ local function market(parent)
     local ledgerText=text(parent,"GameFontHighlight","",0,-188,650)
     local deText=text(parent,"GameFontHighlight","",0,-216,650)
     U.personalStatus=text(parent,"GameFontHighlight","",0,-244,650)
-    local profitTitle=text(parent,"GameFontNormal","Transaction analytics (30 days)",0,-278,650)
+    text(parent,"GameFontNormal","Transaction analytics (30 days)",0,-278,650)
     local proceeds=text(parent,"GameFontHighlight","",0,-304,650)
     local profit=text(parent,"GameFontHighlight","",0,-328,650)
     local coverage=text(parent,"GameFontHighlightSmall","",0,-352,650)
@@ -144,7 +144,7 @@ local function market(parent)
     button(parent,"Refresh ledger",0,-416,130,function() C.ledger.refresh();U.refreshMarket() end)
     U.refreshMarket=function()
         local _,key=C.realm()
-        local feed=C.feed and C.feed.realms and C.feed.realms[key]
+        local feed=key and C.feed and type(C.feed.realms)=="table" and C.feed.realms[key]
         local n,latest=0,nil
         for _,snap in pairs(type(feed)=="table" and feed or {}) do
             if type(snap)=="table" and type(snap.time)=="number" and snap.time>C.now()-86400 and snap.time<=C.now() then
@@ -215,6 +215,7 @@ local function settings(parent)
         C.sanitizeSettings();C.deals.generation=C.deals.generation+1;U.refreshSettings();feedback:SetText("Settings saved.")
     end)
     button(parent,"Reset defaults",440,-365,130,function()
+        if C.readOnly then return end
         C.resetSettings();C.deals.generation=C.deals.generation+1;U.refreshSettings();U.updateMinimap();feedback:SetText("Defaults restored.")
     end)
 end
