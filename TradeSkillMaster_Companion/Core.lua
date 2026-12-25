@@ -1,13 +1,13 @@
 local name, C = ...
 C.name = name
-C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.4.0-alpha"
+C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.5.0-alpha"
 C.defaults = {
     sellingProfile = "Custom", enabled = true, tooltip = true, showMarket = true, showRecommendation = true,
     showVendor = true, showDE = true, minimap = true, ahCut = 5,
     expiryDays = 30, holdDip = 30, minDEMargin = 10, minAHMargin = 10,
     minExtraCopper = 100, maxPriceAgeHours = 12, allowUnverifiedLiquidation = false,
     expiryWeights = {100, 90, 75, 55, 35, 20},
-    usePersonalSales = true, personalSaleDays = 7,
+    useAdaptiveSales = true, usePersonalSales = true, personalSaleDays = 7,
     dealMinProfit = 100, dealMinROI = 20, dealMaxBuyout = 100000,
     dealMinSaleRate = 10, dealReserve = 5, dealDEHaircut = 25,
     dealMaxCommodityQty = 20, dealShowReview = false,
