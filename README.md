@@ -2,8 +2,8 @@
 
 **Make better decisions about what to sell, disenchant, vendor or hold in World of Warcraft Forever.**
 
-[![Releases](https://img.shields.io/github/v/release/Kwintox/TradeSkillMaster_Companion?include_prereleases&label=release)](https://github.com/Kwintox/TradeSkillMaster_Companion/releases)
-[![Companion checks](https://github.com/Kwintox/TradeSkillMaster_Companion/actions/workflows/ci.yml/badge.svg)](https://github.com/Kwintox/TradeSkillMaster_Companion/actions/workflows/ci.yml)
+[![Releases](https://img.shields.io/github/v/release/Procion-s-Companion-Addons/TradeSkillMaster_Companion?include_prereleases&label=release)](https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion/releases)
+[![Companion checks](https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion/actions/workflows/ci.yml/badge.svg)](https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 TSM Forever Companion is an independent, read-only addon for players who use TradeSkillMaster (TSM). It supplements TSM's historical market prices with conservative resale estimates, local market observations, and practical recommendations for selling farmed materials and loot. Instead of assuming that a 14-day market value reflects what an item will sell for today, the Companion prioritizes evidence from lower, more realistic prices.
@@ -36,7 +36,7 @@ Requirements: World of Warcraft Forever, TradeSkillMaster, and an addon manager 
 2. Open **Get Addons > Install from URL** and paste:
 
    ```text
-   https://github.com/Kwintox/TradeSkillMaster_Companion
+   https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion
    ```
 
 3. Install TSM Forever Companion. This project publishes alpha builds as prereleases; use WowUp's **Alpha** addon channel when available. If the manager does not offer a prerelease on first installation, use the manual release ZIP below for that build.
@@ -48,7 +48,7 @@ Future releases can be managed using the repository URL rather than a fixed ZIP 
 
 ### Manual installation
 
-1. Download the `<version>-forever.zip` asset from [Releases](https://github.com/Kwintox/TradeSkillMaster_Companion/releases), not GitHub's automatically generated source archive.
+1. Download the `<version>-forever.zip` asset from [Releases](https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion/releases), not GitHub's automatically generated source archive.
 2. Close WoW. Extract the archive into your Forever installation's `Interface/AddOns` directory. The resulting path must be `Interface/AddOns/TradeSkillMaster_Companion/TradeSkillMaster_Companion.toc`.
 3. Start WoW and enable the addon.
 
