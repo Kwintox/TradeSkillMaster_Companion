@@ -5,7 +5,7 @@
 ## X-Category: Auction/Economy
 ## X-License: MIT
 ## X-Website: https://github.com/Procion-s-Companion-Addons/TradeSkillMaster_Companion
-## Version: 0.2.4-alpha
+## Version: 0.2.5-alpha
 ## SavedVariables: TSMCompanionDB
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper, TradeSkillMaster_Companion_Data
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
