@@ -463,7 +463,7 @@ local function deals(parent)
                             if r.offerCount then GameTooltip:AddDoubleLine("Observed offer rows",r.offerCount) end
                             if r.rate then GameTooltip:AddDoubleLine("Regional sale rate",string.format("%.1f%%",r.rate*100)) end
                             if r.trend then
-                                GameTooltip:AddDoubleLine("24h observed change",string.format("%+.1f%%",r.trend.change))
+                                GameTooltip:AddDoubleLine("24h observed change",C.trendPercentage(r.trend.change))
                                 GameTooltip:AddDoubleLine("24h price range / median",string.format("%.1f%%",r.trend.spread))
                             end
                             if r.personal then GameTooltip:AddDoubleLine("Own sale median",C.money(r.personal.median)) end

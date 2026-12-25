@@ -13,6 +13,15 @@ local function eq(actual,expected,label)
     tests=tests+1
     assert(actual==expected,(label or "assertion")..": expected "..tostring(expected)..", got "..tostring(actual))
 end
+local copperIcon=[[|TInterface\MoneyFrame\UI-CopperIcon:0|t]]
+local silverIcon=[[|TInterface\MoneyFrame\UI-SilverIcon:0|t]]
+local goldIcon=[[|TInterface\MoneyFrame\UI-GoldIcon:0|t]]
+eq(C.money(0),"0"..copperIcon,"zero uses the copper icon")
+eq(C.money(20304),"2"..goldIcon.." 03"..silverIcon.." 04"..copperIcon,"copper amount shows native denomination icons")
+eq(C.money(nil),"—","missing price remains unknown")
+eq(C.trendPercentage(-2.8),"|cffff6b6b-2.8%|r","small drop is red")
+eq(C.trendPercentage(2.8),"|cff52dea3+2.8%|r","small rise is green")
+eq(C.trendPercentage(-0.02),"0.0%","rounded zero has no color")
 local s=C.db.settings
 local function decide(overrides)
     local x={quality=1,bound=false,vendor=400,de=nil,ah=1000,rate=.8,rounds=0,verified=true}
@@ -500,16 +509,16 @@ for _,w in ipairs(widgets) do
     if not filter and rawget(w,"label")=="Vendor" and w.scripts.OnClick then filter=w end
 end
 eq(silk.point[5],0,"sort Hold using displayed stack value")
-eq(silk.value:GetText(),"5s 50c","show net AH estimate for Hold stack")
+eq(silk.value:GetText(),C.money(550),"show net AH estimate for Hold stack")
 eq(silk.action:GetText(),"Hold","visible estimate does not change recommendation")
 eq(hide.point[5],-29,"sort lower estimated proceeds second")
 eq(copper.point[5],-58,"sort lower estimated proceeds third")
 eq(unknown.value:GetText(),"—","missing estimate stays unknown")
 local function checkBagTotals(label)
-    eq(bagTotals[115]:GetText(),"8s 50c",label.." AH total includes held and grouped stacks")
-    eq(bagTotals[349]:GetText(),"5s 30c",label.." vendor total includes priced items from other routes")
-    eq(bagTotals[583]:GetText(),"1s 00c",label.." disenchant total")
-    eq(summary:GetText(),"Est. bag value  |cffffffff13s 50c|r",label.." summary counts each displayed stack once")
+    eq(bagTotals[115]:GetText(),C.money(850),label.." AH total includes held and grouped stacks")
+    eq(bagTotals[349]:GetText(),C.money(530),label.." vendor total includes priced items from other routes")
+    eq(bagTotals[583]:GetText(),C.money(100),label.." disenchant total")
+    eq(summary:GetText(),"Est. bag value  |cffffffff"..C.money(1350).."|r",label.." summary counts each displayed stack once")
 end
 eq(C.inventory.routeCounts.AH,2,"AH count includes Hold and counts merged stacks once")
 eq(C.inventory.routeCounts.Vendor,3,"vendor count uses the vendor estimate")
@@ -521,12 +530,12 @@ local heldVendorRow
 for _,w in ipairs(widgets) do
     if rawget(w,"link")=="item:3" then heldVendorRow=w end
 end
-eq(heldVendorRow.value:GetText(),"1s 00c","route view shows the vendor contribution of a Hold item")
+eq(heldVendorRow.value:GetText(),C.money(100),"route view shows the vendor contribution of a Hold item")
 eq(heldVendorRow.action:GetText(),"Hold","route view preserves the recommendation")
 eq(vendorCard.selected:IsShown(),true,"active route is highlighted")
 checkBagTotals("vendor view")
 vendorCard.scripts.OnClick()
-eq(silk.value:GetText(),"5s 50c","second click restores the normal estimate")
+eq(silk.value:GetText(),C.money(550),"second click restores the normal estimate")
 eq(vendorCard.selected:IsShown(),false,"second click clears the highlighted route")
 filter.scripts.OnClick()
 eq(copper:IsShown(),false,"action filter hides unrelated item")
@@ -538,22 +547,22 @@ checkBagTotals("no search matches")
 bag[3].estimated=500
 bag[3].vendor=500
 C.ui.refreshInventory(true)
-eq(bagTotals[349]:GetText(),"6s 30c","bag estimate updates with no search matches")
-eq(summary:GetText(),"Est. bag value  |cffffffff14s 50c|r","combined estimate updates with bags")
+eq(bagTotals[349]:GetText(),C.money(630),"bag estimate updates with no search matches")
+eq(summary:GetText(),"Est. bag value  |cffffffff"..C.money(1450).."|r","combined estimate updates with bags")
 for _,item in ipairs(bag) do
     item.action="Hold"
     item.estimated=nil
 end
 C.ui.refreshInventory(true)
-eq(bagTotals[115]:GetText(),"8s 50c","all Hold still shows AH value")
-eq(bagTotals[349]:GetText(),"6s 30c","all Hold still shows vendor value")
-eq(bagTotals[583]:GetText(),"1s 00c","all Hold still shows trusted disenchant value")
-eq(summary:GetText(),"Est. bag value  |cffffffff13s 50c|r","all Hold still shows total using row estimates")
+eq(bagTotals[115]:GetText(),C.money(850),"all Hold still shows AH value")
+eq(bagTotals[349]:GetText(),C.money(630),"all Hold still shows vendor value")
+eq(bagTotals[583]:GetText(),C.money(100),"all Hold still shows trusted disenchant value")
+eq(summary:GetText(),"Est. bag value  |cffffffff"..C.money(1350).."|r","all Hold still shows total using row estimates")
 bag[4].isBound=true
 recommendations["item:1"].questOnly=true
 C.ui.refreshInventory(true)
 eq(bagTotals[115]:GetText(),"—","bound and quest prices are excluded from AH")
-eq(bagTotals[349]:GetText(),"6s 30c","actual vendor prices still count when unavailable on AH")
+eq(bagTotals[349]:GetText(),C.money(630),"actual vendor prices still count when unavailable on AH")
 C_Container=nil
 C.recommend.forItem,C.bridge.itemInfo=previousRecommend,previousItemInfo
 

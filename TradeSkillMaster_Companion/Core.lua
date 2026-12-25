@@ -1,6 +1,6 @@
 local name, C = ...
 C.name = name
-C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.15.2-beta"
+C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.15.3-beta"
 C.defaults = {
     sellingProfile = "Custom", enabled = true, tooltip = true, showMarket = true, showRecommendation = true,
     showVendor = true, showDE = true, minimap = true, minimapAngle = 2.45, ahCut = 5,
@@ -15,7 +15,7 @@ C.defaults = {
 C.actions = {"AH", "Disenchant", "Vendor", "Hold"}
 C.actionLabels = {AH="Auction House",Disenchant="Disenchant",Vendor="Vendor",Hold="Hold"}
 C.colors = { AH = {0.32,0.87,0.64}, Disenchant = {0.73,0.55,0.95},
-    Vendor = {0.79,0.82,0.87}, Hold = {0.98,0.72,0.31} }
+    Vendor = {0.37,0.72,1.00}, Hold = {0.98,0.72,0.31} }
 function C.copy(value)
     if type(value) ~= "table" then return value end
     local out = {}; for k,v in pairs(value) do out[k] = C.copy(v) end; return out
@@ -26,13 +26,23 @@ function C.clamp(v, low, high, default)
     return math.max(low,math.min(high,v))
 end
 function C.now() return type(GetServerTime)=="function" and GetServerTime() or time() end
--- Explicit formatting without relying on third-party UI globals.
+local goldIcon="|TInterface\\MoneyFrame\\UI-GoldIcon:0|t"
+local silverIcon="|TInterface\\MoneyFrame\\UI-SilverIcon:0|t"
+local copperIcon="|TInterface\\MoneyFrame\\UI-CopperIcon:0|t"
 function C.money(v)
-    if not C.validPrice(v) then return v==0 and "0c" or "—" end
-    v=math.floor(v); local g=math.floor(v/10000); local s=math.floor(v/100)%100; local c=v%100
-    if g>0 then return string.format("%dg %02ds %02dc",g,s,c) end
-    if s>0 then return string.format("%ds %02dc",s,c) end
-    return string.format("%dc",c)
+    if not C.validPrice(v) then return v==0 and "0"..copperIcon or "—" end
+    v=math.floor(v)
+    local gold=math.floor(v/10000)
+    local silver=math.floor(v/100)%100
+    local copper=v%100
+    if gold>0 then return string.format("%d%s %02d%s %02d%s",gold,goldIcon,silver,silverIcon,copper,copperIcon) end
+    if silver>0 then return string.format("%d%s %02d%s",silver,silverIcon,copper,copperIcon) end
+    return copper..copperIcon
+end
+function C.trendPercentage(change)
+    if math.abs(change)<.05 then return "0.0%" end
+    local color=change>0 and "|cff52dea3" or "|cffff6b6b"
+    return color..string.format("%+.1f%%",change).."|r"
 end
 function C.realm()
     local realm=type(GetRealmName)=="function" and GetRealmName() or nil

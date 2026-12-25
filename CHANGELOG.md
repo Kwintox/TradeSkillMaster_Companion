@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.3-beta
+
+- Show rising AH trends in green and falling trends in red, including small changes.
+- Use WoW coin icons for prices and make Vendor recommendations blue.
+
 ## 0.15.2-beta
 
 - Use the standard round gold minimap border around the Companion's coin icon.

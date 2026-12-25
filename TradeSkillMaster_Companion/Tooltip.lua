@@ -79,11 +79,9 @@ function C.installTooltip()
         if showPrice then
             local trend=p.trend or p.localTrend
             if trend then
-                local change=trend.recentChange
-                local rgb=change>=5 and { .32,.87,.64 } or change<=-5 and { 1,.42,.42 } or nil
                 local label=p.trend and "Synced AH trend" or "Observed AH trend (unverified)"
                 if p.trendSource=="search" then label="AH search trend" end
-                line(label,string.format("%+.1f%% over %.1fh",change,trend.recentSpan/3600),rgb)
+                line(label,C.trendPercentage(trend.recentChange)..string.format(" over %.1fh",trend.recentSpan/3600))
                 if p.trend and trend.earlierHigh then
                     local elapsed=(trend.lastAt-trend.earlierHighAt)/3600
                     line("Earlier AH high",string.format("%s · %.1fh earlier",C.money(trend.earlierHigh),elapsed))
