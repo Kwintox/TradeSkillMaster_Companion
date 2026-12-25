@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4-alpha
+
+- Restore the TSM Forever Companion tooltip heading in compact mode.
+
 ## 0.2.3-alpha
 
 - Hide confirmed unsellable zero-value items from inventory rows and totals, including quest items.
