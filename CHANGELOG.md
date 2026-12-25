@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0-beta
+
+- Base recovery-related Hold recommendations on a fresh, sustained upward AH trend and recent evidence that auction proceeds can beat the current alternative.
+- Show the latest trend percentage, elapsed time, and the age of an earlier high in Shift tooltips.
+
 ## 0.13.0-beta
 
 - Recommend Vendor or Disenchant when both the lowest AH listing and TSM's Recent Value fall short after fees and the configured margin.

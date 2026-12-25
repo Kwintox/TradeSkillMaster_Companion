@@ -357,7 +357,7 @@ local function settings(parent)
         end)
     end
     local fields={}
-    local keys={{"ahCut","AH commission (%)"},{"expiryDays","Expiry history (days)"},{"holdDip","Hold price dip (%)"},
+    local keys={{"ahCut","AH commission (%)"},{"expiryDays","Expiry history (days)"},{"holdDip","Min. dip before rebound (%)"},
         {"minDEMargin","Minimum DE margin (%)"},{"minAHMargin","Minimum AH margin (%)"},{"minExtraCopper","Minimum extra copper"},{"maxPriceAgeHours","Max provider age (hours)"},{"personalSaleDays","Own sale history (days)"}}
     for i,pair in ipairs(keys) do fields[pair[1]]=edit(parent,pair[2],0,-35-(i-1)*29,s[pair[1]]) end
     for i=1,6 do fields["weight"..i]=edit(parent, (i==6 and "5+ expiries" or (i-1).." expiries").." (%)",340,-35-(i-1)*29,s.expiryWeights[i],56) end

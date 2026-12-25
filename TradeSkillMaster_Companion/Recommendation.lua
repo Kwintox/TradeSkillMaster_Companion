@@ -24,28 +24,28 @@ function R.decide(x,s)
     elseif type(x.rate)=="number" and x.rate<0.20 then rateFactor=.8 end
     local factor=s.useAdaptiveSales and x.adaptive and x.adaptive.factor or 1
     local score=math.min(x.ah,x.ah*rateFactor*factor*s.expiryWeights[math.min(rounds+1,6)]/100)
-    if x.verifiedDay and rounds<3 and C.validPrice(x.day) and C.validPrice(x.buyout)
-        and x.buyout<=(1-s.holdDip/100)*x.day and C.validPrice(x.rate) and x.rate>=.1
-        and x.day*(1-s.ahCut/100)>=value+math.max(s.minExtraCopper,value*.25) then
-        return "Hold","Verified recent price dip"
-    end
     local margin=value>0 and math.max(s.minExtraCopper,value*s.minAHMargin/100) or 0
     local threshold=value+margin
     -- The lowest listing and TSM's filtered recent value describe the same
     -- snapshot. Agreement helps compare proceeds, but does not prove a trend.
     local quotesSupportAlternative=alternative and C.validPrice(x.listingNet) and C.validPrice(x.recentNet)
         and x.listingNet<=threshold and x.recentNet<=threshold
-    if alternative and C.validPrice(x.ownSaleNet) and x.ownSaleNet>threshold
-        and C.validPrice(x.listingNet) and x.listingNet<=(1-s.holdDip/100)*x.ownSaleNet
-        and rounds<3 and score<=threshold then
-        return "Hold","Your recent AH sales were higher"
-    end
     if score>threshold then
         if x.blocked then return "Hold",x.blocked end
         if not alternative and (rounds>=3 or (type(x.rate)=="number" and x.rate<.05)) then
             return "Hold","Low demand; no reliable fallback"
         end
         return "AH",factor>1 and "Personal sales support AH" or (rounds>0 and "AH still best after expires" or "Best risk-adjusted return")
+    end
+    local trend=x.trend
+    if alternative and x.verified and trend and trend.rebounding and rounds<3 then
+        local ownSale=C.validPrice(x.ownSaleGross) and x.ownSaleGross or 0
+        local reference=math.max(ownSale,trend.reference or 0)
+        local hasDemand=ownSale>0 or (type(x.rate)=="number" and x.rate>=.1)
+        if hasDemand and reference*(1-s.ahCut/100)>threshold
+            and trend.recentStart<=(1-s.holdDip/100)*reference then
+            return "Hold","Recent rebound may overtake the alternative"
+        end
     end
     if not x.verified and not s.allowUnverifiedLiquidation and not quotesSupportAlternative then
         return "Hold","Current AH value needs confirmation"
@@ -78,13 +78,14 @@ function R.forItem(link,bound)
     if C.validPrice(floor) and C.validPrice(price.minbuyout) and price.minbuyout<floor then
         blocked="Below TSM minimum (check posting scan)"
     end
-    local ownSale=price.personal
-    local ownSaleNet=C.db.settings.usePersonalSales and ownSale and ownSale.usable
-        and math.floor(ownSale.median*(1-C.db.settings.ahCut/100)) or nil
+    local ownSale
+    if C.db.settings.usePersonalSales and price.verified and price.trend and price.trend.rebounding then
+        ownSale=C.ledger.saleStats(item,1)
+    end
     local action,reason=R.decide({quality=info.quality,bound=info.bound,questOnly=info.questOnly,vendor=info.vendor,de=de,deLocal=info.deLocal,
-        adaptive=adaptive,deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,day=price.day,buyout=price.minbuyout,
-        verified=price.verified,verifiedDay=price.verifiedDay,providerNet=price.providerNet,blocked=blocked,
-        listingNet=price.listingNet,recentNet=price.recentNet,ownSaleNet=ownSaleNet},C.db.settings)
+        adaptive=adaptive,deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,trend=price.trend,
+        verified=price.verified,providerNet=price.providerNet,blocked=blocked,
+        listingNet=price.listingNet,recentNet=price.recentNet,ownSaleGross=ownSale and ownSale.usable and ownSale.median},C.db.settings)
     return {item=item,name=info.name or link,action=action,reason=reason,price=price,vendor=info.vendor,de=de,
         adaptive=adaptive,deUnknown=deUnknown,deEstimate=estimate,rounds=rounds,estimated=action=="AH" and price.net or action=="Disenchant" and de
             or action=="Vendor" and info.vendor or nil}

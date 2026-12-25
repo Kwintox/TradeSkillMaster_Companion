@@ -62,20 +62,45 @@ function M.observe(item,buyout,recent,count)
     return median(r.samples,now)
 end
 function M.trend(samples,now)
-    local list={}
+    local byTime={}
     for _,s in pairs(samples or {}) do
         if type(s)=="table" and type(s.time)=="number" and s.time<=now and s.time>now-WINDOW and C.validPrice(s.price) then
-            list[#list+1]=s
+            local prior=byTime[s.time]
+            if prior==nil then byTime[s.time]=s
+            elseif prior and prior.price~=s.price then byTime[s.time]=false end
         end
     end
+    local list={}
+    for _,s in pairs(byTime) do if s then list[#list+1]=s end end
     table.sort(list,function(a,b)return a.time<b.time end)
     local n=#list
     if n<3 or list[n].time-list[1].time<7200 or now-list[n].time>21600 then return nil end
+
+    local last,middle,start=list[n],list[n-1],list[n-2]
     local low,high=list[1].price,list[1].price
-    for _,s in ipairs(list) do low=math.min(low,s.price);high=math.max(high,s.price) end
+    local earlierHigh,earlierHighAt,reference,topRecent
+    for _,s in ipairs(list) do
+        low=math.min(low,s.price);high=math.max(high,s.price)
+        if s.time<start.time and s.price>last.price then
+            if not earlierHigh or s.price>=earlierHigh then earlierHigh,earlierHighAt=s.price,s.time end
+            if now-s.time<=43200 then
+                if not topRecent or s.price>=topRecent then
+                    reference,topRecent=topRecent,s.price
+                elseif not reference or s.price>reference then
+                    reference=s.price
+                end
+            end
+        end
+    end
     local mid=median(list,now)
-    return {change=(list[n].price/list[1].price-1)*100,spread=(high-low)/mid*100,
-        low=low,high=high,samples=n,dip=(1-list[n].price/mid)*100}
+    local span=last.time-start.time
+    local change=(last.price/start.price-1)*100
+    return {change=(last.price/list[1].price-1)*100,spread=(high-low)/mid*100,
+        low=low,high=high,samples=n,dip=(1-last.price/mid)*100,
+        recentChange=change,recentSpan=span,recentStart=start.price,lastAt=last.time,
+        earlierHigh=earlierHigh,earlierHighAt=earlierHighAt,reference=reference,
+        rebounding=last.price*100>=start.price*105 and span>=3600 and span<=21600 and now-last.time<=10800
+            and start.price<middle.price and middle.price<last.price}
 end
 function M.provider(item)
     local _,key=C.realm();local now=C.now()

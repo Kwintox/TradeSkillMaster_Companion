@@ -24,7 +24,7 @@ eq(decide({rounds=4}),"Vendor","expires switch AH to merchant")
 eq(decide({rounds=3,de=700}),"Disenchant","expires switch AH to DE")
 eq(decide({rounds=4,verified=false}),"Hold","do not liquidate stale value")
 eq(decide({ah=50,providerNet=2000}),"Hold","no liquidation on inconsistent sources")
-eq(decide({day=2000,buyout=600,verifiedDay=true}),"Hold","recent dip")
+eq(decide({day=2000,buyout=600,verifiedDay=true}),"AH","past high cannot block a viable auction")
 eq(decide({bound=true,de=700}),"Disenchant","bound with DE")
 eq(decide({bound=true}),"Vendor","bound merchant")
 eq(decide({bound=true,deUnknown=true}),"Hold","unknown DE")
@@ -41,12 +41,39 @@ eq(decide({vendor=400,ah=365,listingNet=370,recentNet=1200,verified=false}),"Hol
     "one cheap listing with a higher recent value is insufficient")
 eq(decide({vendor=400,ah=365,listingNet=370,verified=false}),"Hold",
     "missing recent price cannot corroborate the cheap listing")
-eq(decide({vendor=400,ah=365,listingNet=370,recentNet=375,ownSaleNet=1000,verified=false}),"Hold",
-    "higher realized sales preserve Hold")
-eq(decide({vendor=400,ah=365,listingNet=370,recentNet=375,ownSaleNet=1000,verified=false,rounds=3}),"Vendor",
-    "repeated expiries stop old sales from prolonging Hold")
-eq(decide({vendor=400,ah=365,listingNet=370,recentNet=375,day=1600,buyout=390,verifiedDay=true}),"Hold",
-    "verified material price dip preserves Hold")
+local function snapshots(prices,hours)
+    local list={}
+    for i,price in ipairs(prices) do
+        list[i]={time=now-hours[i]*3600,price=price}
+    end
+    return C.market.trend(list,now)
+end
+local rebound=snapshots({750,700,330,350,380},{4,3,2,1,0})
+local falling=snapshots({750,700,390,380,365},{4,3,2,1,0})
+local flat=snapshots({750,700,370,370,370},{4,3,2,1,0})
+local oldHigh=snapshots({750,700,330,350,380},{16,15,2,1,0})
+eq(rebound.rebounding,true,"two recent increases confirm a rebound")
+eq(rebound.reference,700,"use the lower of two earlier high quotes")
+eq(rebound.lastAt-rebound.earlierHighAt,14400,"report elapsed time from high to latest scan")
+eq(rebound.recentSpan,7200,"trend percentage covers the actual time between quotes")
+eq(math.floor(rebound.recentChange+.5),15,"recovery percentage uses the latest three prices")
+eq(oldHigh.reference,nil,"high quotes older than 12 hours cannot support Hold")
+eq(snapshots({330,360,360},{2,1,0}).rebounding,false,"a single jump followed by flat pricing does not qualify")
+eq(snapshots({330,332,334},{2,1,0}).rebounding,false,"a small rise is below the 5% threshold")
+eq(snapshots({330,350,380},{6,5,4}).rebounding,false,"rebound older than three hours is stale")
+eq(snapshots({330,380,380},{3,0,0}),nil,"duplicate timestamps do not create a trend")
+local function currentDecision(trend,ownSale,rounds)
+    return decide({vendor=400,ah=365,listingNet=370,recentNet=375,
+        trend=trend,ownSaleGross=ownSale,rounds=rounds})
+end
+eq(currentDecision(rebound),"Hold","recent rebound toward a supported price favors waiting")
+eq(currentDecision(falling,1000),"Vendor","higher personal sales cannot outweigh a falling trend")
+eq(currentDecision(flat,1000),"Vendor","historical highs cannot outweigh a flat trend")
+eq(currentDecision(oldHigh),"Vendor","a rebound alone is insufficient without recent higher reference")
+eq(currentDecision(oldHigh,1000),"Hold","sufficient current personal sales can support an observed rebound")
+eq(currentDecision(rebound,nil,3),"Vendor","three expiry rounds rule out another recovery wait")
+eq(decide({ah=365,listingNet=370,recentNet=375,trend=rebound,verified=false}),"Vendor",
+    "unverified observations cannot qualify as a rebound")
 local function csv(header,rows) return header.."\n"..table.concat(rows,"\n") end
 local prefix="r@Normal@internalData@"
 TradeSkillMasterDB={

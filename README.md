@@ -85,7 +85,7 @@ Choose Quick Sell, Balanced, Maximum Profit or Custom in Settings. Presets adjus
 
 Realistic resale is the lowest available positive value from current minimum buyout, a recent verified provider minimum, TSM recent value, market value and regional sale average. A minimum-buyout estimate is required. Net resale deducts the configured AH commission. These are estimates, not guaranteed sale prices or profit; deposits, listing fees and future sale timing are not known.
 
-When the lowest listing and TSM's filtered recent price both fall short of the better vendor or disenchant option after fees and the selected AH margin, the Companion can recommend that option even without a verified timestamp. It can still recommend waiting when recent realized sales or verified market observations support a materially higher AH price. TSM's Recent Value and minimum buyout come from the same snapshot. They describe the price comparison, while the optional timestamped snapshots show movement over time.
+When the lowest listing and TSM's filtered recent price both fall short of the better vendor or disenchant option after fees and the selected AH margin, the Companion can recommend that option even without a verified timestamp. A recovery-based Hold requires two consecutive rises totaling at least 5% across the latest three verified scans. The scans must span 1–6 hours, with the most recent at most 3 hours old. The AH also needs evidence of a better payout: two higher quotes from the last 12 hours with sufficient sale demand, or enough of your own recorded sales in the last 24 hours. An old high, a flat trend or a falling trend cannot trigger this reason. TSM's Recent Value and minimum buyout come from the same snapshot. They describe the price comparison, while the optional timestamped snapshots show movement over time.
 
 Default expiry weights are 100%, 90%, 75%, 55%, 35% and 20% for 0, 1, 2, 3, 4 and 5+ expiry rounds. Regional sale rates below 20% and 5% apply additional discounts. Expiries are grouped by a one-hour gap rather than counted as separate stack quantities, and a successful AH sale for the same item on the active realm resets the count. Cancelled auctions and vendor sales do not count as successful AH sales.
 
@@ -103,7 +103,7 @@ The optional adaptive recommendation factor uses grouped personal sale and expir
 
 ### Market and sniper intelligence
 
-Shift tooltips show observed 24-hour price changes when enough verified snapshots are available. Deal hover details include evidence tier, competing price, offer count and regional sale rate where available.
+Shift tooltips show the percentage change and elapsed time across the latest three verified scans, plus how long before the latest scan an earlier high occurred. Deal hover details include evidence tier, competing price, offer count and regional sale rate where available.
 
 ### Deal Finder
 

@@ -77,9 +77,14 @@ function C.installTooltip()
         end
         if showPrice and r.action~="AH" then money("Recent AH after fees",p.recentNet) end
         if showAH and p.trend then
-            local change=p.trend.change
-            local rgb=change>0 and { .32,.87,.64 } or change<0 and { 1,.42,.42 } or nil
-            line("24h price change",string.format("%+.0f%%",change),rgb)
+            local trend=p.trend
+            local change=trend.recentChange
+            local rgb=change>=5 and { .32,.87,.64 } or change<=-5 and { 1,.42,.42 } or nil
+            line("Recent AH trend",string.format("%+.1f%% over %.1fh",change,trend.recentSpan/3600),rgb)
+            if trend.earlierHigh then
+                local elapsed=(trend.lastAt-trend.earlierHighAt)/3600
+                line("Earlier AH high",string.format("%s · %.1fh earlier",C.money(trend.earlierHigh),elapsed))
+            end
         end
         if showAH and p.personal then money("Your usual sale price",p.personal.median) end
         if showAH and s.useAdaptiveSales and r.adaptive and r.adaptive.events>=5 then
