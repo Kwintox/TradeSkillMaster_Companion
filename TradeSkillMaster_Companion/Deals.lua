@@ -113,7 +113,7 @@ function D.evaluate(offer,info,price,competition,full,s,deGross)
     if C.validPrice(info.vendor) then
         candidate(out,"Vendor",offer,math.floor(info.vendor*offer.qty),false,"Merchant value minus purchase cost",s)
     end
-    if type(info.quality)=="number" and info.bound==false and C.validPrice(price.resale) and C.validPrice(competition) then
+    if not info.questOnly and type(info.quality)=="number" and info.bound==false and C.validPrice(price.resale) and C.validPrice(competition) then
         local rate=price.rate
         if type(rate)~="number" or rate*100>=s.dealMinSaleRate then
             local base=math.min(price.resale,competition)
@@ -133,7 +133,7 @@ function D.evaluate(offer,info,price,competition,full,s,deGross)
 end
 function D.analyze()
     D.rows={}
-    if not D.open or not C.db.settings.enabled then return D.rows end
+    if not D.open or not C.db or not C.db.settings.enabled then return D.rows end
     local now,s=C.now(),C.db.settings
     D.prune(now)
     local byItem,linkCache={},{}
