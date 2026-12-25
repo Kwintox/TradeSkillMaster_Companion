@@ -39,7 +39,7 @@ local function parse(text,needed,consume)
     return not first and valid,columns
 end
 function L.refresh()
-    local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.saleRecords={};L.statsCache={};L.updated=nil;L.salesReady=false;L.expiryReady=false;L.priceReady=false
+    local realm=C.realm();local db=_G.TradeSkillMasterDB;L.sales={};L.expires={};L.saleRecords={};L.statsCache={};L.adaptiveCache={};L.updated=nil;L.salesReady=false;L.expiryReady=false;L.priceReady=false
     if not realm or type(db)~="table" then L.status="TSM ledger unavailable";return false end
     local prefix="r@"..realm.."@internalData@"
     local now=C.now();local cutoff=now-180*86400;local recent=now-30*86400
@@ -123,4 +123,40 @@ function L.saleStats(item,days)
     end
     L.statsCache[cacheKey]={hour=math.floor(now/3600),value=value}
     return value
+end
+
+-- Compare grouped sale and expiry events, not units or individual stacks.
+-- This is an outcome proxy, not a measured probability per auction.
+function L.adaptive(item,days)
+    if not L.priceReady or not L.expiryReady then return nil end
+    days=math.max(1,math.min(30,math.floor(tonumber(days) or 7)))
+    local now=C.now()
+    local key=item..":"..days
+    L.adaptiveCache=L.adaptiveCache or {}
+    local cached=L.adaptiveCache[key]
+    if cached and cached.hour==math.floor(now/3600) then return cached.value end
+    local cutoff=now-days*86400
+    local function count(times)
+        table.sort(times)
+        local n,previous=0,nil
+        for _,t in ipairs(times) do
+            if t>cutoff and t<=now then
+                if not previous or t-previous>=3600 then n=n+1 end
+                previous=t
+            end
+        end
+        return n
+    end
+    local sales,expires={},{}
+    for _,r in ipairs(L.saleRecords[item] or {}) do sales[#sales+1]=r.time end
+    for _,t in ipairs(L.expires[item] or {}) do expires[#expires+1]=t end
+    local sold,expired=count(sales),count(expires)
+    local n=sold+expired
+    local confidence=n>=20 and "High" or n>=8 and "Medium" or "Low"
+    local ratio=(sold+3)/(n+6)
+    -- Shrink toward neutral and cap influence; never inflate the market price.
+    local factor=n>=5 and math.max(.65,math.min(1.15,1+(ratio-.5)*.8)) or 1
+    local result={sold=sold,expired=expired,confidence=confidence,factor=factor,days=days,events=n}
+    L.adaptiveCache[key]={hour=math.floor(now/3600),value=result}
+    return result
 end
