@@ -63,7 +63,7 @@ python tools/install.py --game-folder "C:\Path\To\WoW\_forever_"
 ## In-game usage
 
 - Run `/tsmfc` or click the minimap coin icon to open the interface.
-- **Inventory**: filter carried items by recommendation and refresh the scan.
+- **Inventory**: search carried items, filter by recommendation, quality, category or binding, sort columns, inspect expiry rounds and estimated actionable totals. Hold items without actionable estimates are not counted as proceeds.
 - **Deals**: capture already-loaded AH item/commodity search results and analyze qualifying purchases.
 - **Market**: inspect data source status, snapshot freshness and accounting availability.
 - **Settings**: control tooltip visibility, AH commission, alternative-sale margins, expiry weights, stale data, price-dip thresholds and own sales history.
