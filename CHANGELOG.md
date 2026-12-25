@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2-alpha
+
+- Compact tooltips with Realistic sell price and Recommendation; hold Shift for details.
+- Update organization repository links.
+
 ## 0.2.1-alpha
 
 - Publish a separate BigWigs-compatible release.json asset for WowUp and other compatible addon managers.
