@@ -32,7 +32,7 @@ function C.installTooltip()
         marked[tip]=link
         local s=C.db.settings;local p=r.price or {}
         tip:AddLine(" ")
-        if expanded() then tip:AddLine("TSM Forever Companion",0.32,0.87,0.64) end
+        tip:AddLine("TSM Forever Companion",0.32,0.87,0.64)
         local function money(label,v) if v then tip:AddDoubleLine(label,C.money(v),0.72,0.77,0.83,1,1,1) end end
         if s.showMarket then tip:AddDoubleLine("Realistic sell price",p.resale and C.money(p.resale) or "Unavailable",.72,.77,.83,1,1,1) end
         if s.showRecommendation then
