@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5-alpha
+
+- Use a smaller circular minimap button, visible only while hovering the minimap or button.
+
 ## 0.2.4-alpha
 
 - Restore the TSM Forever Companion tooltip heading in compact mode.
