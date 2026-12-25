@@ -280,4 +280,16 @@ eq(#C.inventory.select(sample,{query="ORE"}),1,"inventory search")
 eq(#C.inventory.select(sample,{bound=false}),1,"unbound filter")
 eq(#C.inventory.select(sample,{quality=2,classId=2}),1,"quality and class filter")
 eq(C.inventory.select(sample,{sort="Expiries"})[1].name,"Ore","unknown expiries last")
+local L=C.ledger
+L.priceReady=true;L.expiryReady=true;L.adaptiveCache={}
+L.saleRecords["adaptive-test"]={}
+L.expires["adaptive-test"]={}
+for i=1,10 do L.expires["adaptive-test"][i]=now-i*7200 end
+local a=L.adaptive("adaptive-test",7)
+eq(a.expired,10,"adaptive expiry groups")
+eq(a.sold,0,"adaptive sale groups")
+eq(a.factor<1,true,"poor outcomes discount AH")
+eq(L.adaptive("unknown-test",7).factor,1,"no evidence neutral")
+L.expiryReady=false
+eq(L.adaptive("adaptive-test",7),nil,"missing expiry history")
 print("Passed "..tests.." Lua assertions; all addon modules parse.")
