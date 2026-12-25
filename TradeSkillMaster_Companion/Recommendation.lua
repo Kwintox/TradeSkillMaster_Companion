@@ -2,6 +2,7 @@ local _,C=...
 local R={};C.recommend=R
 function R.decide(x,s)
     if type(x.quality)~="number" or x.bound==nil then return "Hold","Item data incomplete" end
+    if x.questOnly then return "Hold","Quest-only item" end
     local vendor=C.validPrice(x.vendor) and x.vendor or 0
     local de=C.validPrice(x.de) and x.de or 0
     local alternative,value,reason=nil,0,nil
@@ -50,7 +51,7 @@ function R.forItem(link,bound)
     local item=C.bridge.item(link)
     if not item then return {action="Hold",reason="Item unavailable"} end
     local info=C.bridge.itemInfo(link,bound)
-    local price=C.market.get(item)
+    local price=(info.bound==true or info.questOnly) and {} or C.market.get(item)
     local rounds=C.ledger.rounds(item,C.db.settings.expiryDays)
     local adaptive=C.ledger.adaptive(item,C.db.settings.personalSaleDays)
     local de,deUnknown=nil,false
@@ -66,7 +67,7 @@ function R.forItem(link,bound)
     if C.validPrice(floor) and C.validPrice(price.minbuyout) and price.minbuyout<floor then
         blocked="Below TSM minimum (check posting scan)"
     end
-    local action,reason=R.decide({quality=info.quality,bound=info.bound,vendor=info.vendor,de=de,deLocal=info.deLocal,
+    local action,reason=R.decide({quality=info.quality,bound=info.bound,questOnly=info.questOnly,vendor=info.vendor,de=de,deLocal=info.deLocal,
         adaptive=adaptive,deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,day=price.day,buyout=price.minbuyout,
         verified=price.verified,verifiedDay=price.verifiedDay,providerNet=price.providerNet,blocked=blocked},C.db.settings)
     return {item=item,name=info.name or link,action=action,reason=reason,price=price,vendor=info.vendor,de=de,
