@@ -79,15 +79,27 @@ local function inventory(parent)
     local refreshRows
     flatButton(parent,"Refresh",608,0,82,function() refreshRows(true) end)
 
+    local routes={"AH","Vendor","Disenchant"}
+    local routeValues={}
+    for i,action in ipairs(routes) do
+        local x=(i-1)*234
+        surface(parent,x,-39,222,38,.085,.125,.16)
+        local label=text(parent,"GameFontHighlightSmall",actionLabel[action],x+10,-51,105)
+        color(label,C.colors[action])
+        local value=text(parent,"GameFontHighlight","",x+115,-50,97)
+        value:SetJustifyH("RIGHT")
+        routeValues[action]=value
+    end
+
     local search=CreateFrame("EditBox",nil,parent,"InputBoxTemplate")
     search:SetSize(216,26)
-    search:SetPoint("TOPLEFT",parent,"TOPLEFT",6,-39)
+    search:SetPoint("TOPLEFT",parent,"TOPLEFT",6,-91)
     search:SetAutoFocus(false)
     local placeholder=text(search,"GameFontDisableSmall","Search bags",6,-7,197)
     search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
     local menu
-    local filter=flatButton(parent,"All actions",236,-39,140,function()
+    local filter=flatButton(parent,"All actions",236,-91,140,function()
         if menu:IsShown() then menu:Hide() else menu:Show() end
     end)
     local arrow=filter:CreateTexture(nil,"ARTWORK")
@@ -113,14 +125,14 @@ local function inventory(parent)
     parent:SetScript("OnHide",function() menu:Hide();search:ClearFocus() end)
     menu:Hide()
 
-    surface(parent,0,-78,690,25,.085,.12,.15)
-    text(parent,"GameFontHighlightSmall","Item",10,-85,305)
-    text(parent,"GameFontHighlightSmall","Do this",418,-85,130)
-    local valueHeader=text(parent,"GameFontHighlightSmall","Est. total",555,-85,110)
+    surface(parent,0,-130,690,25,.085,.12,.15)
+    text(parent,"GameFontHighlightSmall","Item",10,-137,305)
+    text(parent,"GameFontHighlightSmall","Do this",418,-137,130)
+    local valueHeader=text(parent,"GameFontHighlightSmall","Est. total",555,-137,110)
     valueHeader:SetJustifyH("RIGHT")
-    local empty=text(parent,"GameFontDisable","No items to show.",10,-124,660)
+    local empty=text(parent,"GameFontDisable","No items to show.",10,-176,660)
     local scroll=CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT",parent,"TOPLEFT",0,-105)
+    scroll:SetPoint("TOPLEFT",parent,"TOPLEFT",0,-157)
     scroll:SetPoint("BOTTOMRIGHT",parent,"BOTTOMRIGHT",-26,5)
     local body=CreateFrame("Frame",nil,scroll)
     body:SetSize(668,1)
@@ -128,8 +140,14 @@ local function inventory(parent)
     local pool={}
     function refreshRows(reload)
         if reload then C.ledger.refresh();C.inventory.refresh() end
-        local rows=C.inventory.select(C.inventory.rows,opts)
         local total=0
+        for _,action in ipairs(routes) do
+            local route=C.inventory.totals[action]
+            local value=route and route.value or 0
+            routeValues[action]:SetText(money(value))
+            total=total+value
+        end
+        local rows=C.inventory.select(C.inventory.rows,opts)
         for index,r in ipairs(rows) do
             local row=pool[index]
             if not row then
@@ -158,7 +176,6 @@ local function inventory(parent)
             end
             row.link=r.link
             local value=C.inventory.estimatedTotal(r)
-            if r.action~="Hold" then total=total+(value or 0) end
             itemName(row.name,r.name or r.link or "Unknown item")
             row.qty:SetText(r.quantity>1 and "x"..r.quantity or "")
             row.action:SetText(actionLabel[r.action] or "Hold")

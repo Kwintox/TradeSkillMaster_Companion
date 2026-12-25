@@ -277,17 +277,26 @@ C.ui.open("Deals");C.ui.refreshDeals()
 eq(C.ui.pages.Deals:IsShown(),true,"empty results after closing auction house")
 C.ui.open("Inventory")
 eq(C.ui.tabs["Deal Rules"],nil,"deal rules moved out of main tabs")
-local previousRefresh=C.inventory.refresh
-C.inventory.refresh=function()
-    C.inventory.rows={
-        {link="item:1",name="Copper",quantity=3,estimated=100,action="AH"},
-        {link="item:2",name="Hide",quantity=1,estimated=400,action="Vendor"},
-        {link="item:3",name="Silk Cloth",quantity=2,price={net=275},vendor=50,action="Hold",bound=false},
-        {link="item:4",name="Plans",quantity=1,action="Hold"}
-    }
-end
+local previousRecommend,previousItemInfo=C.recommend.forItem,C.bridge.itemInfo
+local bag={
+    {hyperlink="item:1",stackCount=1,action="AH",estimated=100},
+    {hyperlink="item:1",stackCount=2,action="AH",estimated=100},
+    {hyperlink="item:2",stackCount=1,action="Vendor",estimated=400},
+    {hyperlink="item:3",stackCount=2,action="Hold",price={net=275},vendor=50},
+    {hyperlink="item:4",stackCount=1,action="Hold"},
+    {hyperlink="item:5",stackCount=2,action="Disenchant",estimated=50},
+}
+local recommendations={}
+for _,item in ipairs(bag) do recommendations[item.hyperlink]=item end
+C_Container={
+    GetContainerNumSlots=function(index) return index==0 and #bag or 0 end,
+    GetContainerItemInfo=function(_,slot) return bag[slot] end,
+}
+C.bridge.itemInfo=function() return {bound=false} end
+C.recommend.forItem=function(link) return C.copy(recommendations[link]) end
 C.ui.refreshInventory(true)
-local copper,hide,silk,unknown,filter,summary
+local copper,hide,silk,unknown,filter,summary,search
+local bagTotals={}
 for _,w in ipairs(widgets) do
     if rawget(w,"link")=="item:1" then copper=w end
     if rawget(w,"link")=="item:2" then hide=w end
@@ -295,6 +304,9 @@ for _,w in ipairs(widgets) do
     if rawget(w,"link")=="item:4" then unknown=w end
     local label=rawget(w,"label")
     if type(label)=="string" and label:find("^Ready to sell") then summary=w end
+    local point=rawget(w,"point")
+    if point and point[2]==C.ui.pages.Inventory and point[5]==-50 then bagTotals[point[4]]=w end
+    if w.scripts.OnTextChanged then search=w end
     if not filter and rawget(w,"label")=="Vendor" and w.scripts.OnClick then filter=w end
 end
 eq(silk.point[5],0,"sort Hold using displayed stack value")
@@ -303,10 +315,26 @@ eq(silk.action:GetText(),"Hold","visible estimate does not change recommendation
 eq(hide.point[5],-29,"sort lower estimated proceeds second")
 eq(copper.point[5],-58,"sort lower estimated proceeds third")
 eq(unknown.value:GetText(),"—","missing estimate stays unknown")
-eq(summary:GetText(),"Ready to sell  |cffffffff7s 00c|r","summary excludes Hold estimate")
+local function checkBagTotals(label)
+    eq(bagTotals[115]:GetText(),"3s 00c",label.." AH total groups both stacks")
+    eq(bagTotals[349]:GetText(),"4s 00c",label.." vendor total")
+    eq(bagTotals[583]:GetText(),"1s 00c",label.." disenchant total")
+    eq(summary:GetText(),"Ready to sell  |cffffffff8s 00c|r",label.." summary excludes Hold")
+end
+checkBagTotals("full inventory")
 filter.scripts.OnClick()
 eq(copper:IsShown(),false,"action filter hides unrelated item")
-C.inventory.refresh=previousRefresh
+checkBagTotals("filtered inventory")
+search:SetText("does not match")
+search.scripts.OnTextChanged(search)
+eq(hide:IsShown(),false,"search can hide every row")
+checkBagTotals("no search matches")
+bag[3].estimated=500
+C.ui.refreshInventory(true)
+eq(bagTotals[349]:GetText(),"5s 00c","bag estimate updates with no search matches")
+eq(summary:GetText(),"Ready to sell  |cffffffff9s 00c|r","combined estimate updates with bags")
+C_Container=nil
+C.recommend.forItem,C.bridge.itemInfo=previousRecommend,previousItemInfo
 
 Minimap=newWidget()
 Minimap.GetSize=function() return 140,140 end

@@ -1,6 +1,6 @@
 local name, C = ...
 C.name = name
-C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.9.2-beta"
+C.version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(name, "Version") or "0.9.3-beta"
 C.defaults = {
     sellingProfile = "Custom", enabled = true, tooltip = true, showMarket = true, showRecommendation = true,
     showVendor = true, showDE = true, minimap = true, minimapAngle = 2.45, ahCut = 5,

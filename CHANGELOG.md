@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3-beta
+
+- Show estimated proceeds for the entire carried inventory by Auction House, Vendor and Disenchant. Searches and filters narrow the list while the totals still cover all carried bags.
+
 ## 0.9.2-beta
 
 - Show estimated stack values for Hold items when an AH or vendor price is available. The Ready to sell total excludes Hold items.

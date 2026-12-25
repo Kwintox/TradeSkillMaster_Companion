@@ -63,7 +63,7 @@ python tools/install.py --game-folder "C:\Path\To\WoW\_forever_"
 ## In-game usage
 
 - Run `/tsmfc` or click the minimap coin. Drag the coin to move it. Use `/tsmfc resetminimap` to restore its position.
-- **Inventory** shows what to do with each item and the estimated total for its stack. Hold items show the estimated AH proceeds or vendor price when available. Ready to sell totals the items with a suggested sale or disenchant action. Search your bags or filter by action. Higher estimates appear first.
+- **Inventory** shows what to do with each item and the estimated total for its stack. Hold items show the estimated AH proceeds or vendor price when available. The AH, Vendor and Disenchant totals cover your entire carried inventory by recommendation, even while you search or filter. Ready to sell adds those three totals together and excludes Hold. Search your bags or filter by action. Higher estimates appear first.
 - **Market** shows what you received after AH fees, how many items you sold and estimated profit on tracked purchases over 30 days. Open **Details** for data sources.
 - **Deals** checks existing AH search results for offers that meet your rules. Turn on **Show uncertain deals** to see lower-confidence estimates.
 - **Settings** manages selling profiles, tooltip display and price settings. Open **Deal rules** there to adjust budget, profit and other deal requirements.
