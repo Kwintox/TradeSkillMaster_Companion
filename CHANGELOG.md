@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0-alpha
+
+- Add verified 24-hour price trend, range and dip context to expanded tooltips.
+- Add deal evidence tiers, competition, demand and realized sale context.
+
 ## 0.5.0-alpha
 
 - Adapt AH recommendation scoring to personal sale and expiry outcomes with bounded influence and minimum evidence.
