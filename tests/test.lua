@@ -298,7 +298,7 @@ end
 C.recommend.forItem=function(link) return C.copy(recommendations[link]) end
 C.ui.refreshInventory(true)
 local copper,hide,silk,unknown,filter,summary,search
-local bagTotals={}
+local bagTotals,routeCards={},{}
 for _,w in ipairs(widgets) do
     if rawget(w,"link")=="item:1" then copper=w end
     if rawget(w,"link")=="item:2" then hide=w end
@@ -307,7 +307,10 @@ for _,w in ipairs(widgets) do
     local label=rawget(w,"label")
     if type(label)=="string" and label:find("^Est%. bag value") then summary=w end
     local point=rawget(w,"point")
-    if point and point[2]==C.ui.pages.Inventory and point[5]==-50 then bagTotals[point[4]]=w end
+    if point and point[2]==C.ui.pages.Inventory and point[5]==-39 and w.scripts.OnClick then
+        routeCards[point[4]]=w
+        bagTotals[point[4]+115]=w.value
+    end
     if w.scripts.OnTextChanged then search=w end
     if not filter and rawget(w,"label")=="Vendor" and w.scripts.OnClick then filter=w end
 end
@@ -324,6 +327,19 @@ local function checkBagTotals(label)
     eq(summary:GetText(),"Est. bag value  |cffffffff13s 50c|r",label.." summary counts each displayed stack once")
 end
 checkBagTotals("full inventory")
+local vendorCard=routeCards[234]
+vendorCard.scripts.OnClick()
+local heldVendorRow
+for _,w in ipairs(widgets) do
+    if rawget(w,"link")=="item:3" then heldVendorRow=w end
+end
+eq(heldVendorRow.value:GetText(),"1s 00c","route view shows the vendor contribution of a Hold item")
+eq(heldVendorRow.action:GetText(),"Hold","route view preserves the recommendation")
+eq(vendorCard.selected:IsShown(),true,"active route is highlighted")
+checkBagTotals("vendor view")
+vendorCard.scripts.OnClick()
+eq(silk.value:GetText(),"5s 50c","second click restores the normal estimate")
+eq(vendorCard.selected:IsShown(),false,"second click clears the highlighted route")
 filter.scripts.OnClick()
 eq(copper:IsShown(),false,"action filter hides unrelated item")
 checkBagTotals("filtered inventory")
@@ -409,6 +425,7 @@ eq(#lines,3,"repeated tooltip callbacks do not duplicate")
 shift=1
 modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
 eq(lines[4],"Best vendor price","Shift expands the open tooltip")
+eq(lines[5],"Price source","Shift shows the source of the AH estimate")
 shift=0
 modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
 eq(#lines,3,"releasing Shift leaves the heading and two fields")
@@ -422,6 +439,12 @@ shift=1
 modifierFrame.scripts.OnEvent(nil,"MODIFIER_STATE_CHANGED","LSHIFT")
 eq(table.concat(lines,"|"),"TSM Companion|Vendor price","Shift-only vendor price gets a heading")
 C.db.settings.showRecommendation=true
+local inventoryOwner={companionInventoryItem={action="Hold",bound=true,reason="Use the bag recommendation",vendor=50}}
+GameTooltip.GetOwner=function() return inventoryOwner end
+bound=false
+GameTooltip:RebuildFromTooltipInfo()
+eq(lines[2],"Recommendation","Inventory tooltip respects bag binding when tooltip data lacks it")
+eq(lines[3],"Use the bag recommendation","Inventory tooltip uses the same advice as the list")
 C.bridge.binding,C.bridge.itemInfo,C.recommend.forItem=beforeBinding,beforeInfo,beforeRecommend
 GameTooltip=nil
 

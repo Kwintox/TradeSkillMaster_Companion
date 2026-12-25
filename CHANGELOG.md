@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0-beta
+
+- Click an Inventory route total to see the items and stack values included in it.
+- Show the source of the AH estimate in Shift tooltips. Inventory tooltips use the bag item's actual binding and recommendation.
+
 ## 0.9.5-beta
 
 - Restore the colored TSM Companion heading in item tooltips.

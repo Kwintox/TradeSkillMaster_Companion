@@ -79,16 +79,33 @@ local function inventory(parent)
     local refreshRows
     flatButton(parent,"Refresh",608,0,82,function() refreshRows(true) end)
 
-    local routes={"AH","Vendor","Disenchant"}
-    local routeValues={}
+    local filter,menu
+    local routes=C.inventory.routes
+    local cards={}
     for i,action in ipairs(routes) do
         local x=(i-1)*234
-        surface(parent,x,-39,222,38,.085,.125,.16)
-        local label=text(parent,"GameFontHighlightSmall",actionLabel[action],x+10,-51,105)
-        color(label,C.colors[action])
-        local value=text(parent,"GameFontHighlight","",x+115,-50,97)
+        local card=CreateFrame("Button",nil,parent)
+        card:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-39)
+        card:SetSize(222,38)
+        surface(card,0,0,222,38,.085,.125,.16)
+        card.selected=surface(card,0,-36,222,2,unpack(C.colors[action]))
+        local value=text(card,"GameFontHighlight","",115,-11,97)
         value:SetJustifyH("RIGHT")
-        routeValues[action]=value
+        card.value=value
+        local label=text(card,"GameFontHighlightSmall",actionLabel[action],10,-12,105)
+        color(label,C.colors[action])
+        local highlight=card:CreateTexture(nil,"HIGHLIGHT")
+        highlight:SetAllPoints()
+        highlight:SetColorTexture(.9,.95,1,.10)
+        card:SetScript("OnClick",function()
+            if opts.route==action then opts.route=nil else opts.route=action end
+            opts.action="All"
+            U.filter="All"
+            filter:SetText(opts.route and actionLabel[opts.route] or "All actions")
+            menu:Hide()
+            refreshRows(false)
+        end)
+        cards[action]=card
     end
 
     local search=CreateFrame("EditBox",nil,parent,"InputBoxTemplate")
@@ -98,8 +115,7 @@ local function inventory(parent)
     local placeholder=text(search,"GameFontDisableSmall","Search bags",6,-7,197)
     search:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
     search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
-    local menu
-    local filter=flatButton(parent,"All actions",236,-91,140,function()
+    filter=flatButton(parent,"All actions",236,-91,140,function()
         if menu:IsShown() then menu:Hide() else menu:Show() end
     end)
     local arrow=filter:CreateTexture(nil,"ARTWORK")
@@ -117,6 +133,7 @@ local function inventory(parent)
         flatButton(menu,label,2,-2-(i-1)*27,136,function()
             U.filter=action
             opts.action=action
+            opts.route=nil
             filter:SetText(label)
             menu:Hide()
             refreshRows(false)
@@ -141,8 +158,12 @@ local function inventory(parent)
     function refreshRows(reload)
         if reload then C.ledger.refresh();C.inventory.refresh() end
         for _,action in ipairs(routes) do
-            routeValues[action]:SetText(money(C.inventory.totals[action]))
+            local card=cards[action]
+            card.value:SetText(money(C.inventory.totals[action]))
+            card.selected:SetShown(opts.route==action)
         end
+        local routeLabel=opts.route=="AH" and "AH" or actionLabel[opts.route]
+        valueHeader:SetText(routeLabel and routeLabel.." total" or "Est. total")
         local rows=C.inventory.select(C.inventory.rows,opts)
         for index,r in ipairs(rows) do
             local row=pool[index]
@@ -171,7 +192,8 @@ local function inventory(parent)
                 pool[index]=row
             end
             row.link=r.link
-            local value=C.inventory.estimatedTotal(r)
+            row.companionInventoryItem=r
+            local value=C.inventory.displayTotal(r,opts.route)
             itemName(row.name,r.name or r.link or "Unknown item")
             row.qty:SetText(r.quantity>1 and "x"..r.quantity or "")
             row.action:SetText(actionLabel[r.action] or "Hold")
@@ -180,7 +202,11 @@ local function inventory(parent)
             color(row.value,r.action=="Hold" and neutral or {1,1,1})
             row:Show()
         end
-        for i=#rows+1,#pool do pool[i]:Hide();pool[i].link=nil end
+        for i=#rows+1,#pool do
+            pool[i]:Hide()
+            pool[i].link=nil
+            pool[i].companionInventoryItem=nil
+        end
         empty:SetShown(#rows==0)
         summary:SetText("Est. bag value  |cffffffff"..money(C.inventory.bagValue).."|r")
         body:SetHeight(math.max(1,#rows*29))

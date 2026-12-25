@@ -10,9 +10,14 @@ end
 local function auctionValue(row)
     if row.bound==false and not row.questOnly and row.price then return row.price.net end
 end
-local function addPrice(totals,action,price,quantity)
-    if C.validPrice(price) then totals[action]=(totals[action] or 0)+price*quantity end
+function I.routeTotal(row,action)
+    local price
+    if action=="AH" then price=auctionValue(row)
+    elseif action=="Vendor" then price=row.vendor
+    elseif action=="Disenchant" and not row.questOnly then price=row.de end
+    if C.validPrice(price) then return price*row.quantity end
 end
+I.routes={"AH","Vendor","Disenchant"}
 -- Hold is advice about timing or risk. It does not erase the item's value.
 function I.estimatedTotal(row)
     local unit=row.estimated
@@ -22,11 +27,16 @@ function I.estimatedTotal(row)
     end
     if C.validPrice(unit) then return unit*row.quantity end
 end
+function I.displayTotal(row,route)
+    if route then return I.routeTotal(row,route) end
+    return I.estimatedTotal(row)
+end
 function I.select(rows,options)
     local out={}
     local query=(options.query or ""):lower()
     for _,r in ipairs(rows) do
         if (not options.action or options.action=="All" or r.action==options.action)
+            and (not options.route or I.routeTotal(r,options.route))
             and (query=="" or tostring(r.name or r.link):lower():find(query,1,true))
             and (options.quality==nil or r.quality==options.quality)
             and (options.classId==nil or r.classId==options.classId)
@@ -37,7 +47,7 @@ function I.select(rows,options)
         elseif options.sort=="Qty" then return r.quantity
         elseif options.sort=="Expiries" then return r.rounds
         elseif options.sort=="Route" then return r.action
-        else return I.estimatedTotal(r) end
+        else return I.displayTotal(r,options.route) end
     end
     table.sort(out,function(a,b)
         local x,y=key(a),key(b)
@@ -77,9 +87,10 @@ function I.refresh()
         r.questOnly=entry.meta.questOnly
         if r.vendor==nil then r.vendor=entry.meta.vendor end
         rows[#rows+1]=r
-        addPrice(totals,"AH",auctionValue(r),r.quantity)
-        addPrice(totals,"Vendor",r.vendor,r.quantity)
-        if not r.questOnly then addPrice(totals,"Disenchant",r.de,r.quantity) end
+        for _,action in ipairs(I.routes) do
+            local amount=I.routeTotal(r,action)
+            if amount then totals[action]=(totals[action] or 0)+amount end
+        end
         local value=I.estimatedTotal(r)
         if value then bagValue=(bagValue or 0)+value end
     end

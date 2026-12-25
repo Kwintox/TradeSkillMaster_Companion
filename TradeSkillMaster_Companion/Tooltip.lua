@@ -26,10 +26,17 @@ function C.installTooltip()
         if not link and data and data.id then link="item:"..data.id end
         if not link or (marked[tip] and marked[tip].link==link) then return end
 
-        local bound=C.bridge.binding(data)
-        local info=C.bridge.itemInfo(link,bound)
-        local ok,r=pcall(C.recommend.forItem,link,bound)
-        if not ok or not r then return end
+        -- The Inventory table has the actual bag binding and recommendation.
+        local owner=tip.GetOwner and tip:GetOwner()
+        local r=owner and owner.companionInventoryItem
+        local info=r
+        if not r then
+            local bound=C.bridge.binding(data)
+            info=C.bridge.itemInfo(link,bound)
+            local ok,result=pcall(C.recommend.forItem,link,bound)
+            if not ok or not result then return end
+            r=result
+        end
 
         local p=r.price or {}
         local shift=expanded()
@@ -64,6 +71,9 @@ function C.installTooltip()
         if s.showRecommendation and r.reason then
             heading()
             tip:AddLine(r.reason,.74,.79,.84,true)
+        end
+        if showPrice then
+            line("Price source",p.personalApplied and "Your recorded sales" or "TSM auction data")
         end
         if showAH and p.trend then
             local change=p.trend.change
