@@ -129,7 +129,15 @@ local function market(parent)
 end
 local function settings(parent)
     local s=C.db.settings
-    text(parent,"GameFontNormal","Recommendation settings",0,-1)
+    local profileLabel=text(parent,"GameFontNormal","Profile: "..s.sellingProfile,0,-1,155)
+    for i,name in ipairs({"Quick Sell","Balanced","Maximum Profit","Custom"}) do
+        button(parent,name,160+(i-1)*122,-1,118,function()
+            if C.applySellingProfile(name) then
+                C.deals.generation=C.deals.generation+1
+                U.refreshSettings()
+            end
+        end)
+    end
     local fields={}
     local keys={{"ahCut","AH commission (%)"},{"expiryDays","Expiry history (days)"},{"holdDip","Hold price dip (%)"},
         {"minDEMargin","Minimum DE margin (%)"},{"minAHMargin","Minimum AH margin (%)"},{"minExtraCopper","Minimum extra copper"},{"maxPriceAgeHours","Max provider age (hours)"},{"personalSaleDays","Own sale history (days)"}}
@@ -148,6 +156,7 @@ local function settings(parent)
     local feedback=text(parent,"GameFontHighlightSmall","Numeric settings take effect on Save.",0,-369,620)
     U.refreshSettings=function()
         s=C.db.settings
+        profileLabel:SetText("Profile: "..s.sellingProfile)
         for _,pair in ipairs(keys) do fields[pair[1]]:SetText(tostring(s[pair[1]])) end
         for i=1,6 do fields["weight"..i]:SetText(tostring(s.expiryWeights[i])) end
         for k,b in pairs(switches) do b:SetChecked(s[k]) end
@@ -156,6 +165,14 @@ local function settings(parent)
         if C.readOnly then feedback:SetText("Newer settings schema — read-only.");return end
         for _,pair in ipairs(keys) do s[pair[1]]=tonumber(fields[pair[1]]:GetText()) or s[pair[1]] end
         for i=1,6 do s.expiryWeights[i]=tonumber(fields["weight"..i]:GetText()) or s.expiryWeights[i] end
+        local profile=C.sellingProfiles[s.sellingProfile]
+        if profile then
+            for k,v in pairs(profile) do
+                if type(v)=="table" then
+                    for i,n in ipairs(v) do if s[k][i]~=n then s.sellingProfile="Custom" end end
+                elseif s[k]~=v then s.sellingProfile="Custom" end
+            end
+        end
         C.sanitizeSettings();C.deals.generation=C.deals.generation+1;U.refreshSettings();feedback:SetText("Settings saved.")
     end)
     button(parent,"Reset defaults",440,-365,130,function()
