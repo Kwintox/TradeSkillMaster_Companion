@@ -271,6 +271,15 @@ local function deals(parent)
                             GameTooltip:AddLine(r.review and "Review estimate" or "Conservative candidate",.98,.72,.31)
                             GameTooltip:AddLine(r.reason,.72,.77,.83,true)
                             GameTooltip:AddDoubleLine("Est. proceeds",C.money(r.value))
+                            GameTooltip:AddDoubleLine("Evidence",r.evidence or "Unknown")
+                            if r.competition then GameTooltip:AddDoubleLine("Remaining competing price",C.money(r.competition)) end
+                            if r.offerCount then GameTooltip:AddDoubleLine("Observed offer rows",r.offerCount) end
+                            if r.rate then GameTooltip:AddDoubleLine("Regional sale rate",string.format("%.1f%%",r.rate*100)) end
+                            if r.trend then
+                                GameTooltip:AddDoubleLine("24h observed change",string.format("%+.1f%%",r.trend.change))
+                                GameTooltip:AddDoubleLine("24h price range / median",string.format("%.1f%%",r.trend.spread))
+                            end
+                            if r.personal then GameTooltip:AddDoubleLine("Own sale median",C.money(r.personal.median)) end
                             GameTooltip:AddDoubleLine("Snapshot age",math.max(0,C.now()-r.stamp).."s")
                             GameTooltip:AddLine("Recheck availability and final quote before buying.",.72,.77,.83,true)
                             GameTooltip:Show()
