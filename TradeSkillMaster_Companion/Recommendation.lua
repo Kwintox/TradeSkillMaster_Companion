@@ -66,6 +66,6 @@ function R.forItem(link,bound)
         adaptive=adaptive,deUnknown=deUnknown,ah=price.net,rate=price.rate,rounds=rounds,day=price.day,buyout=price.minbuyout,
         verified=price.verified,verifiedDay=price.verifiedDay,providerNet=price.providerNet,blocked=blocked},C.db.settings)
     return {item=item,name=info.name or link,action=action,reason=reason,price=price,vendor=info.vendor,de=de,
-        adaptive=adaptive,deUnknown=deUnknown,deSamples=estimate and estimate.samples,rounds=rounds,estimated=action=="AH" and price.net or action=="Disenchant" and de
+        adaptive=adaptive,deUnknown=deUnknown,deEstimate=estimate,rounds=rounds,estimated=action=="AH" and price.net or action=="Disenchant" and de
             or action=="Vendor" and info.vendor or nil}
 end

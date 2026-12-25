@@ -156,6 +156,57 @@ eq(estimator.estimate("i:1",deInfo),nil,"soulbound gear requires local enchantin
 deInfo.bound=false
 deInfo.questOnly=true
 eq(estimator.estimate("i:1",deInfo),nil,"quest items are excluded")
+deInfo={quality=2,classId=4,itemLevel=12,deGear=true,bound=false}
+matPrices["i:10939"]=200
+matPrices["i:10978"]=100
+local foreverWeapon={quality=2,classId=2,itemLevel=23,deGear=true,bound=false}
+eq(estimator.estimate("i:99",foreverWeapon).net,722,"Forever green weapon uses Greater Magic Essence instead of Astral")
+local dbFixture={
+    meta={schema=1},
+    item={
+        [1]={"Fixture",2,7,12,4,1},
+        [2]={"Fixture",2,7,12,4,1},
+        [3]={"Fixture",2,7,12,4,1},
+        [4]={"Fixture",2,7,12,4,1},
+    },
+    idis={[1]=19,[2]=19,[3]=19,[4]=20},
+    dloot={
+        [19]={{10940,8000,1,2},{10938,2000,1,2}},
+        [20]={{10940,8000,1,2},{10939,2000,1,2}},
+    },
+    dis={[1]={n=1,r={{10938,10000,300}}}},
+}
+local previousAddOns=C_AddOns
+local providerLoads=0
+C_AddOns={LoadAddOn=function(name)
+    eq(name,"ForeverDB","load the separate provider by its documented addon name")
+    _G.ForeverDB=dbFixture
+    providerLoads=providerLoads+1
+end}
+TradeSkillMasterDB["g@ @internalData@destroyingHistory"]=nil
+estimator.refresh()
+local fresh=estimator.estimate("i:1",deInfo)
+eq(fresh.net,1282,"new item uses the mapped table average without personal drops")
+eq(fresh.source,"ForeverDB.net loot table","one community sample does not override the table")
+eq(providerLoads,1,"load ForeverDB on demand once")
+eq(estimator.estimate("i:4",deInfo).net,855,"conflicting loot row falls back to the Forever bracket")
+local groupedHistory={}
+for i=1,12 do
+    groupedHistory[i]={item=i<=6 and "i:2" or "i:3",time=now-i,result={["i:10940"]=2}}
+end
+TradeSkillMasterDB["g@ @internalData@destroyingHistory"]={[13262]=groupedHistory}
+estimator.refresh()
+local pooled=estimator.estimate("i:1",deInfo)
+eq(pooled.samples,12,"different items in the same table can refine a first drop")
+eq(pooled.pooled,true,"shared sample origin is reported")
+eq(pooled.net>fresh.net,true,"pooled results refine the expected value")
+eq(estimator.estimate("i:4",deInfo).samples,0,"different loot table stays isolated")
+dbFixture.dis[1].n=12
+eq(estimator.estimate("i:1",deInfo).source,"ForeverDB.net observed drops","sufficient community data takes precedence")
+dbFixture.meta.schema=2
+eq(estimator.estimate("i:1",deInfo).source,"Forever item bracket","incompatible schema falls back")
+_G.ForeverDB=nil
+C_AddOns=previousAddOns
 TradeSkillMasterDB["g@ @internalData@destroyingHistory"]=nil
 estimator.refresh()
 C.bridge.price,C.bridge.itemInfo=beforePrice,beforeInfo

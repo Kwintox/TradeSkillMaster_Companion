@@ -46,7 +46,7 @@ function B.itemInfo(link, actualBound)
         known=ok2 and v==true
     end
     if not known and IsSpellKnown then known=IsSpellKnown(13262)==true end
-    return {name=n,classId=classId,quality=quality,itemLevel=itemLevel,bound=bound,vendor=vendor,stack=stack,deGear=deGear==true, dataComplete=type(classId)=="number" and type(quality)=="number",deLocal=known,questOnly=bindType==4 or classId==12}
+    return {name=n,classId=classId,quality=quality,itemLevel=itemLevel,subClassId=subClassId,bound=bound,vendor=vendor,stack=stack,deGear=deGear==true, dataComplete=type(classId)=="number" and type(quality)=="number",deLocal=known,questOnly=bindType==4 or classId==12}
 end
 function B.binding(data)
     if not data or not data.guid or not C_Item or type(C_Item.GetItemLocation)~="function" then return nil end

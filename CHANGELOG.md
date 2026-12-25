@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0-beta
+
+- Use exact-item loot lookups and sufficiently sampled drops from the optional, separately installed ForeverDB addon.
+- Pool compatible TSM disenchant records from different items with the same loot table. Show the source and contributing samples in Shift tooltips.
+- Correct the essence for green weapons at item levels 21–30, and reject incompatible Classic loot rows.
+
 ## 0.11.0-beta
 
 - Estimate net disenchant value with built-in Forever yield brackets and standard TSM material prices, without custom TSM settings.

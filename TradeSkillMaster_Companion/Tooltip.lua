@@ -92,7 +92,14 @@ function C.installTooltip()
         if s.showDE then
             if r.de then
                 money("Disenchant value",r.de)
-                if r.deSamples and r.deSamples>0 then line("Recorded disenchants",tostring(r.deSamples)) end
+                local estimate=r.deEstimate
+                if estimate and estimate.source then
+                    line("Yield source",estimate.source)
+                    if estimate.providerSamples then line("Community samples",tostring(estimate.providerSamples)) end
+                    if estimate.samples>0 then
+                        line(estimate.pooled and "Same loot table" or "Your recorded drops",estimate.samples.." disenchants")
+                    end
+                end
             elseif r.deUnknown then
                 line("Disenchant value","Unavailable")
             end
