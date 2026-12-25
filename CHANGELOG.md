@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4-beta
+
+- Show bag-wide AH, Vendor and Disenchant values regardless of recommendation, including priced Hold items.
+- Show a bag value that counts each stack once, using the same estimates as the item list.
+
 ## 0.9.3-beta
 
 - Show estimated proceeds for the entire carried inventory by Auction House, Vendor and Disenchant. Searches and filters narrow the list while the totals still cover all carried bags.

@@ -279,12 +279,12 @@ C.ui.open("Inventory")
 eq(C.ui.tabs["Deal Rules"],nil,"deal rules moved out of main tabs")
 local previousRecommend,previousItemInfo=C.recommend.forItem,C.bridge.itemInfo
 local bag={
-    {hyperlink="item:1",stackCount=1,action="AH",estimated=100},
-    {hyperlink="item:1",stackCount=2,action="AH",estimated=100},
-    {hyperlink="item:2",stackCount=1,action="Vendor",estimated=400},
+    {hyperlink="item:1",stackCount=1,action="AH",estimated=100,price={net=100},vendor=10},
+    {hyperlink="item:1",stackCount=2,action="AH",estimated=100,price={net=100},vendor=10},
+    {hyperlink="item:2",stackCount=1,action="Vendor",estimated=400,vendor=400},
     {hyperlink="item:3",stackCount=2,action="Hold",price={net=275},vendor=50},
     {hyperlink="item:4",stackCount=1,action="Hold"},
-    {hyperlink="item:5",stackCount=2,action="Disenchant",estimated=50},
+    {hyperlink="item:5",stackCount=2,action="Disenchant",estimated=50,de=50},
 }
 local recommendations={}
 for _,item in ipairs(bag) do recommendations[item.hyperlink]=item end
@@ -292,7 +292,9 @@ C_Container={
     GetContainerNumSlots=function(index) return index==0 and #bag or 0 end,
     GetContainerItemInfo=function(_,slot) return bag[slot] end,
 }
-C.bridge.itemInfo=function() return {bound=false} end
+C.bridge.itemInfo=function(link,actualBound)
+    return {bound=actualBound==true,questOnly=recommendations[link].questOnly}
+end
 C.recommend.forItem=function(link) return C.copy(recommendations[link]) end
 C.ui.refreshInventory(true)
 local copper,hide,silk,unknown,filter,summary,search
@@ -303,7 +305,7 @@ for _,w in ipairs(widgets) do
     if rawget(w,"link")=="item:3" then silk=w end
     if rawget(w,"link")=="item:4" then unknown=w end
     local label=rawget(w,"label")
-    if type(label)=="string" and label:find("^Ready to sell") then summary=w end
+    if type(label)=="string" and label:find("^Est%. bag value") then summary=w end
     local point=rawget(w,"point")
     if point and point[2]==C.ui.pages.Inventory and point[5]==-50 then bagTotals[point[4]]=w end
     if w.scripts.OnTextChanged then search=w end
@@ -316,10 +318,10 @@ eq(hide.point[5],-29,"sort lower estimated proceeds second")
 eq(copper.point[5],-58,"sort lower estimated proceeds third")
 eq(unknown.value:GetText(),"—","missing estimate stays unknown")
 local function checkBagTotals(label)
-    eq(bagTotals[115]:GetText(),"3s 00c",label.." AH total groups both stacks")
-    eq(bagTotals[349]:GetText(),"4s 00c",label.." vendor total")
+    eq(bagTotals[115]:GetText(),"8s 50c",label.." AH total includes held and grouped stacks")
+    eq(bagTotals[349]:GetText(),"5s 30c",label.." vendor total includes priced items from other routes")
     eq(bagTotals[583]:GetText(),"1s 00c",label.." disenchant total")
-    eq(summary:GetText(),"Ready to sell  |cffffffff8s 00c|r",label.." summary excludes Hold")
+    eq(summary:GetText(),"Est. bag value  |cffffffff13s 50c|r",label.." summary counts each displayed stack once")
 end
 checkBagTotals("full inventory")
 filter.scripts.OnClick()
@@ -330,9 +332,24 @@ search.scripts.OnTextChanged(search)
 eq(hide:IsShown(),false,"search can hide every row")
 checkBagTotals("no search matches")
 bag[3].estimated=500
+bag[3].vendor=500
 C.ui.refreshInventory(true)
-eq(bagTotals[349]:GetText(),"5s 00c","bag estimate updates with no search matches")
-eq(summary:GetText(),"Ready to sell  |cffffffff9s 00c|r","combined estimate updates with bags")
+eq(bagTotals[349]:GetText(),"6s 30c","bag estimate updates with no search matches")
+eq(summary:GetText(),"Est. bag value  |cffffffff14s 50c|r","combined estimate updates with bags")
+for _,item in ipairs(bag) do
+    item.action="Hold"
+    item.estimated=nil
+end
+C.ui.refreshInventory(true)
+eq(bagTotals[115]:GetText(),"8s 50c","all Hold still shows AH value")
+eq(bagTotals[349]:GetText(),"6s 30c","all Hold still shows vendor value")
+eq(bagTotals[583]:GetText(),"1s 00c","all Hold still shows trusted disenchant value")
+eq(summary:GetText(),"Est. bag value  |cffffffff13s 50c|r","all Hold still shows total using row estimates")
+bag[4].isBound=true
+recommendations["item:1"].questOnly=true
+C.ui.refreshInventory(true)
+eq(bagTotals[115]:GetText(),"—","bound and quest prices are excluded from AH")
+eq(bagTotals[349]:GetText(),"6s 30c","actual vendor prices still count when unavailable on AH")
 C_Container=nil
 C.recommend.forItem,C.bridge.itemInfo=previousRecommend,previousItemInfo
 

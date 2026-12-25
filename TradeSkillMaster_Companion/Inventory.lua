@@ -7,11 +7,17 @@ function I.isWorthless(info, itemInfo)
     local noAH=itemInfo.bound==true or info.isBound==true or itemInfo.questOnly==true
     return noVendor and noAH and itemInfo.dataComplete==true and itemInfo.deGear==false
 end
+local function auctionValue(row)
+    if row.bound==false and not row.questOnly and row.price then return row.price.net end
+end
+local function addPrice(totals,action,price,quantity)
+    if C.validPrice(price) then totals[action]=(totals[action] or 0)+price*quantity end
+end
 -- Hold is advice about timing or risk. It does not erase the item's value.
 function I.estimatedTotal(row)
     local unit=row.estimated
     if row.action=="Hold" then
-        local ah=row.bound==false and row.price and row.price.net
+        local ah=auctionValue(row)
         if C.validPrice(ah) then unit=ah else unit=row.vendor end
     end
     if C.validPrice(unit) then return unit*row.quantity end
@@ -42,9 +48,8 @@ function I.select(rows,options)
     return out
 end
 function I.refresh()
-    local rows,totals={},{}
-    for _,action in ipairs(C.actions) do totals[action]={quantity=0,value=0,unknown=0} end
-    if not C_Container then I.rows=rows;I.totals=totals;return rows end
+    local rows,totals,bagValue={},{},nil
+    if not C_Container then I.rows=rows;I.totals=totals;I.bagValue=nil;return rows end
     local grouped={}
     local last=NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
     for bag=0,last do
@@ -69,10 +74,14 @@ function I.refresh()
         if not ok or type(r)~="table" then r={name=entry.meta.name or entry.link,action="Hold",reason="Data unavailable",vendor=entry.meta.vendor} end
         r.quantity=entry.quantity;r.link=entry.link
         r.bound=entry.meta.bound;r.quality=entry.meta.quality;r.classId=entry.meta.classId
+        r.questOnly=entry.meta.questOnly
+        if r.vendor==nil then r.vendor=entry.meta.vendor end
         rows[#rows+1]=r
-        local t=totals[r.action] or totals.Hold
-        t.quantity=t.quantity+r.quantity
-        if C.validPrice(r.estimated) then t.value=t.value+r.estimated*r.quantity else t.unknown=t.unknown+r.quantity end
+        addPrice(totals,"AH",auctionValue(r),r.quantity)
+        addPrice(totals,"Vendor",r.vendor,r.quantity)
+        if not r.questOnly then addPrice(totals,"Disenchant",r.de,r.quantity) end
+        local value=I.estimatedTotal(r)
+        if value then bagValue=(bagValue or 0)+value end
     end
     table.sort(rows,function(a,b)
         if a.action~=b.action then return a.action<b.action end
@@ -80,7 +89,7 @@ function I.refresh()
         if av~=bv then return av>bv end
         return tostring(a.name)<tostring(b.name)
     end)
-    I.rows=rows;I.totals=totals;I.updated=C.now()
+    I.rows=rows;I.totals=totals;I.bagValue=bagValue;I.updated=C.now()
     C.market.prune()
     return rows
 end

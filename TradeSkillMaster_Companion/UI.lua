@@ -140,12 +140,8 @@ local function inventory(parent)
     local pool={}
     function refreshRows(reload)
         if reload then C.ledger.refresh();C.inventory.refresh() end
-        local total=0
         for _,action in ipairs(routes) do
-            local route=C.inventory.totals[action]
-            local value=route and route.value or 0
-            routeValues[action]:SetText(money(value))
-            total=total+value
+            routeValues[action]:SetText(money(C.inventory.totals[action]))
         end
         local rows=C.inventory.select(C.inventory.rows,opts)
         for index,r in ipairs(rows) do
@@ -186,7 +182,7 @@ local function inventory(parent)
         end
         for i=#rows+1,#pool do pool[i]:Hide();pool[i].link=nil end
         empty:SetShown(#rows==0)
-        summary:SetText(total>0 and ("Ready to sell  |cffffffff"..money(total).."|r") or "")
+        summary:SetText("Est. bag value  |cffffffff"..money(C.inventory.bagValue).."|r")
         body:SetHeight(math.max(1,#rows*29))
         scroll:SetVerticalScroll(0)
     end
